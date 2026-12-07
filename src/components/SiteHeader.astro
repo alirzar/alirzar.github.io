@@ -8,7 +8,27 @@ const isCurrent = (href: string) => (href.replace(/\/+$/, '') || '/') === here;
 
 <header class="site-header">
   <div class="site-header__inner wrap">
-    <a class="wordmark" href="/">{SITE.name}</a>
+    <a class="wordmark" href="/">
+      <!-- The site's logo: a brain from the left side, front to the left. The cerebrum with
+           its lateral fissure, central sulcus and other folds running in from the edge, then
+           the cerebellum and brainstem. -->
+      <svg class="wordmark__mark" viewBox="0 0 100 84" aria-hidden="true" focusable="false">
+        <path class="wordmark__fill" d="M8 44C3 32 8 17 22 10C34 3 54 3 68 8C82 13 93 23 95 35C96 44 92 50 85 52C78 54 72 55 68 57C58 62 42 63 33 61C26 59 23 54 26 50C20 51 11 50 8 44Z"></path>
+        <g class="wordmark__lines">
+          <path d="M8 44C3 32 8 17 22 10C34 3 54 3 68 8C82 13 93 23 95 35C96 44 92 50 85 52C78 54 72 55 68 57C58 62 42 63 33 61C26 59 23 54 26 50C20 51 11 50 8 44Z"></path>
+          <path d="M26 50C38 46 50 43 63 41C67 40 70 37 72 33"></path>
+          <path d="M52 5C50 13 53 20 49 27C47 32 46 36 45 40"></path>
+          <path d="M10 29C18 28 24 25 29 20C33 16 36 14 40 7"></path>
+          <path d="M9 41C16 40 22 38 28 33"></path>
+          <path d="M63 7C61 15 66 21 74 23C80 25 85 29 89 34"></path>
+          <path d="M36 56C46 53 58 52 70 49C75 48 79 45 81 41"></path>
+          <path d="M68 57C70 67 80 72 88 67C93 63 92 56 85 52"></path>
+          <path d="M74 63C79 65 85 64 89 61"></path>
+          <path d="M58 61C58 68 60 74 62 80"></path>
+        </g>
+      </svg>
+      {SITE.name}
+    </a>
     <nav class="tabs" aria-label="Main">
       <ul role="list">
         {
