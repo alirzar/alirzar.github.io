@@ -1,0 +1,54 @@
+{
+  "_about": "Regions offered by the scmaps explorer on the Projects page. scripts/scmaps/make_region_maps.py reads this file to render one image per region into public/<render.dir>/, and src/components/RegionExplorer.astro reads it to build the selector. Each region lists the Tian S2 ROIs it highlights; ROI names follow the atlas's nomenclature table (Tian et al. 2020, github.com/yetianmed/subcortex).",
+  "atlas": {
+    "name": "Melbourne Subcortex Atlas, Scale II (3T)",
+    "short": "Tian S2",
+    "citation": "Tian Y, Margulies DS, Breakspear M, Zalesky A (2020). Topographic organization of the human subcortex unveiled with functional connectivity gradients. Nature Neuroscience 23: 1421–1432.",
+    "url": "https://doi.org/10.1038/s41593-020-00711-6"
+  },
+  "render": {
+    "scmaps": "0.3.0",
+    "commit": "83fd8fdeea857f92cf439a6bdd461926613f2aea",
+    "layout": "grid",
+    "dpi": 300,
+    "width": 896,
+    "height": 690,
+    "highlightColor": "#FFD700",
+    "dir": "projects/scmaps"
+  },
+  "default": "left-hippocampus",
+  "roiNames": {
+    "aHIP": "anterior hippocampus",
+    "pHIP": "posterior hippocampus",
+    "lAMY": "lateral amygdala",
+    "mAMY": "medial amygdala",
+    "THA-DA": "dorsoanterior thalamus",
+    "THA-VA": "ventroanterior thalamus",
+    "THA-DP": "dorsoposterior thalamus",
+    "THA-VP": "ventroposterior thalamus",
+    "aCAU": "anterior caudate",
+    "pCAU": "posterior caudate",
+    "aPUT": "anterior putamen",
+    "pPUT": "posterior putamen",
+    "aGP": "anterior globus pallidus",
+    "pGP": "posterior globus pallidus",
+    "NAc-shell": "nucleus accumbens, shell",
+    "NAc-core": "nucleus accumbens, core"
+  },
+  "regions": [
+    { "id": "left-hippocampus", "structure": "Hippocampus", "hemisphere": "left", "label": "Left hippocampus", "rois": ["aHIP-lh", "pHIP-lh"], "image": "left-hippocampus.webp" },
+    { "id": "right-hippocampus", "structure": "Hippocampus", "hemisphere": "right", "label": "Right hippocampus", "rois": ["aHIP-rh", "pHIP-rh"], "image": "right-hippocampus.webp" },
+    { "id": "left-amygdala", "structure": "Amygdala", "hemisphere": "left", "label": "Left amygdala", "rois": ["lAMY-lh", "mAMY-lh"], "image": "left-amygdala.webp" },
+    { "id": "right-amygdala", "structure": "Amygdala", "hemisphere": "right", "label": "Right amygdala", "rois": ["lAMY-rh", "mAMY-rh"], "image": "right-amygdala.webp" },
+    { "id": "left-thalamus", "structure": "Thalamus", "hemisphere": "left", "label": "Left thalamus", "rois": ["THA-DA-lh", "THA-VA-lh", "THA-DP-lh", "THA-VP-lh"], "image": "left-thalamus.webp" },
+    { "id": "right-thalamus", "structure": "Thalamus", "hemisphere": "right", "label": "Right thalamus", "rois": ["THA-DA-rh", "THA-VA-rh", "THA-DP-rh", "THA-VP-rh"], "image": "right-thalamus.webp" },
+    { "id": "left-caudate", "structure": "Caudate nucleus", "hemisphere": "left", "label": "Left caudate nucleus", "rois": ["aCAU-lh", "pCAU-lh"], "image": "left-caudate.webp" },
+    { "id": "right-caudate", "structure": "Caudate nucleus", "hemisphere": "right", "label": "Right caudate nucleus", "rois": ["aCAU-rh", "pCAU-rh"], "image": "right-caudate.webp" },
+    { "id": "left-putamen", "structure": "Putamen", "hemisphere": "left", "label": "Left putamen", "rois": ["aPUT-lh", "pPUT-lh"], "image": "left-putamen.webp" },
+    { "id": "right-putamen", "structure": "Putamen", "hemisphere": "right", "label": "Right putamen", "rois": ["aPUT-rh", "pPUT-rh"], "image": "right-putamen.webp" },
+    { "id": "left-globus-pallidus", "structure": "Globus pallidus", "hemisphere": "left", "label": "Left globus pallidus", "rois": ["aGP-lh", "pGP-lh"], "image": "left-globus-pallidus.webp" },
+    { "id": "right-globus-pallidus", "structure": "Globus pallidus", "hemisphere": "right", "label": "Right globus pallidus", "rois": ["aGP-rh", "pGP-rh"], "image": "right-globus-pallidus.webp" },
+    { "id": "left-nucleus-accumbens", "structure": "Nucleus accumbens", "hemisphere": "left", "label": "Left nucleus accumbens", "rois": ["NAc-shell-lh", "NAc-core-lh"], "image": "left-nucleus-accumbens.webp" },
+    { "id": "right-nucleus-accumbens", "structure": "Nucleus accumbens", "hemisphere": "right", "label": "Right nucleus accumbens", "rois": ["NAc-shell-rh", "NAc-core-rh"], "image": "right-nucleus-accumbens.webp" }
+  ]
+}

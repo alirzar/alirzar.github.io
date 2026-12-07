@@ -1,0 +1,48 @@
+---
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+import BaseLayout from '../layouts/BaseLayout.astro';
+import ProfileLinks from '../components/ProfileLinks.astro';
+import BrainViewer from '../components/BrainViewer.astro';
+
+// The portrait appears only when public/images/ali-rezaei.jpg exists at build time.
+// Without it the intro uses the full text layout and no image element is emitted.
+const PORTRAIT = '/images/ali-rezaei.jpg';
+const hasPortrait = existsSync(join(process.cwd(), 'public', PORTRAIT));
+---
+
+<BaseLayout>
+  <section class:list={['intro', 'wrap', { 'intro--portrait': hasPortrait }]} aria-labelledby="intro-title">
+    <div class="intro__text">
+      <h1 id="intro-title">Ali Rezaei</h1>
+      <p class="intro__lede">
+        I’m Ali Rezaei, a neuroscientist in the <a href="https://www.gallivanmaplab.com/"
+          >Memory, Action &amp; Perception Laboratory</a
+        > at Queen’s University. I use brain imaging and movement experiments to study what we remember
+        after practice and how a skill learned with one hand carries over to the other. I also build open-source
+        Python tools for exploring and visualizing brain data.
+      </p>
+      <ProfileLinks />
+    </div>
+    {
+      hasPortrait && (
+        <div class="intro__portrait">
+          <img src={PORTRAIT} alt="Portrait of Ali Rezaei" width="800" height="1000" fetchpriority="high" />
+        </div>
+      )
+    }
+  </section>
+
+  <BrainViewer />
+
+  <nav class="signposts wrap" aria-label="On this site">
+    <a class="signpost" href="/publications/">
+      <span class="signpost__kicker">Publications</span>
+      <span class="signpost__text">Try the reaching task from the studies, then see what the brain brings back when a skill transfers to the other hand or returns the next day.</span>
+    </a>
+    <a class="signpost" href="/projects/">
+      <span class="signpost__kicker">Projects</span>
+      <span class="signpost__text">scmaps, a Python tool for mapping deep brain structures. Pick a region and see it on the map.</span>
+    </a>
+  </nav>
+</BaseLayout>

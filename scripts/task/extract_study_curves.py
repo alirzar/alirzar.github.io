@@ -1,0 +1,126 @@
+# /// script
+# requires-python = ">=3.10"
+# dependencies = ["pandas>=2", "openpyxl>=3"]
+# ///
+"""Extract the group learning curves that the reaching task on the Publications page
+draws next to a visitor's results.
+
+    uv run scripts/task/extract_study_curves.py
+
+Sources (both published by the papers):
+- 2025 study: data/1B_data.xlsx in github.com/alirzar/motortransfer-figs, pinned to a
+  commit. Sheet binned_learning_curve holds each participant's median error per
+  8-trial bin; Fig 1B plots their mean.
+- 2026 study: S1 Data from the PLOS article. Its URL is not versioned, so the file's
+  sha256 is checked. Sheet fig8A holds each participant's error per 8-trial bin for
+  both sessions; the workbook's README sheet says the group curve is their mean.
+
+The task uses 40 twisted reaches (5 bins of 8) and 16 other-hand reaches (2 bins), so
+the script keeps the matching first bins of each block. It writes
+src/data/reaching-study-curves.json; edit this script, not the JSON.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import urllib.request
+from pathlib import Path
+
+import pandas as pd
+
+ROOT = Path(__file__).resolve().parents[2]
+CACHE = Path(__file__).resolve().parent / ".cache"
+OUT = ROOT / "src" / "data" / "reaching-study-curves.json"
+
+REPO = "https://github.com/alirzar/motortransfer-figs"
+REPO_COMMIT = "02a181bf853c49d3f40f723006382a896c6a55fd"
+DATA_2025 = f"https://raw.githubusercontent.com/alirzar/motortransfer-figs/{REPO_COMMIT}/data/1B_data.xlsx"
+
+S1_DATA_2026 = "https://journals.plos.org/plosbiology/article/file?type=supplementary&id=10.1371/journal.pbio.3003684.s012"
+S1_SHA256 = "b916ca9974313c0f04125e0223c4eaf608ddb9146ce09a08508b2407dab99831"
+
+TWIST_BINS = 5      # 40 twisted reaches
+OTHER_HAND_BINS = 2  # 16 reaches with the other hand
+
+
+def fetch(url: str, name: str) -> Path:
+    CACHE.mkdir(parents=True, exist_ok=True)
+    path = CACHE / name
+    if not path.exists():
+        print(f"  downloading {url}")
+        req = urllib.request.Request(url, headers={"User-Agent": "study-curves/1.0"})
+        with urllib.request.urlopen(req, timeout=120) as r:
+            path.write_bytes(r.read())
+    return path
+
+
+def group_curve(df: pd.DataFrame, value: str, by: str) -> pd.Series:
+    """Mean across participants at each bin."""
+    return df.groupby(by)[value].mean()
+
+
+def curves_2025() -> dict:
+    path = fetch(DATA_2025, f"motortransfer-figs-{REPO_COMMIT[:7]}-1B_data.xlsx")
+    data = pd.read_excel(path, sheet_name="binned_learning_curve")
+    people = data["SubNo"].nunique()
+    assert people == 38, f"expected 38 participants, found {people}"
+
+    # Block 3 is right-hand learning (bins 17-36), block 6 is left-hand transfer (bins 39-48).
+    learn = data[data["BlockNo"] == 3]
+    transfer = data[data["BlockNo"] == 6]
+    assert learn["TrialBlock"].min() == 17, "right-hand learning should start at bin 17"
+    assert transfer["TrialBlock"].min() == 39, "left-hand transfer should start at bin 39"
+
+    learn_curve = group_curve(learn, "AngularError", "TrialBlock")
+    transfer_curve = group_curve(transfer, "AngularError", "TrialBlock")
+    return {
+        "study": "Rezaei et al. (2025), PLOS Biology",
+        "people": int(people),
+        "statistic": "Mean across participants of each participant's median error in each 8-trial bin, as plotted in Fig 1B of the paper.",
+        "source": {"repository": REPO, "commit": REPO_COMMIT, "file": "data/1B_data.xlsx", "sheet": "binned_learning_curve"},
+        "twist": [round(float(v), 1) for v in learn_curve.iloc[:TWIST_BINS]],
+        "otherHand": [round(float(v), 1) for v in transfer_curve.iloc[:OTHER_HAND_BINS]],
+    }
+
+
+def curves_2026() -> dict:
+    path = fetch(S1_DATA_2026, "pbio.3003684.s012-S1_Data.xlsx")
+    digest = hashlib.sha256(path.read_bytes()).hexdigest()
+    assert digest == S1_SHA256, f"S1 Data changed (sha256 {digest}); check it before updating S1_SHA256"
+    data = pd.read_excel(path, sheet_name="fig8A")
+    people = data["sub"].nunique()
+    assert people == 32, f"expected 32 participants, found {people}"
+    assert sorted(data["trial_bin"].unique()) == list(range(1, 71)), "expected 70 bins per session"
+
+    out = {}
+    for ses, key in (("ses-01", "day1"), ("ses-02", "day2")):
+        curve = group_curve(data[data["ses"] == ses], "error", "trial_bin")
+        # 120 baseline trials (bins 1-15), then the 45-degree rotation from bin 16.
+        assert abs(curve.loc[15]) < 5 and curve.loc[16] > 15, f"{ses}: learning should start at bin 16"
+        out[key] = [round(float(v), 1) for v in curve.loc[16 : 15 + TWIST_BINS]]
+    return {
+        "study": "Rezaei et al. (2026), PLOS Biology",
+        "people": int(people),
+        "statistic": "Mean across participants of each participant's error in each 8-trial bin, from the data behind Fig 8A (S1 Data).",
+        "source": {"file": S1_DATA_2026, "sha256": S1_SHA256, "sheet": "fig8A"},
+        **out,
+    }
+
+
+def main() -> None:
+    result = {
+        "_about": "Generated by scripts/task/extract_study_curves.py from the studies' published data; do not edit by hand. Values are angular errors in degrees, positive in the direction of the 45-degree clockwise rotation, one value per 8-reach bin from the start of each block.",
+        "binSize": 8,
+        "transfer2025": curves_2025(),
+        "savings2026": curves_2026(),
+    }
+    OUT.write_text(json.dumps(result, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    t, s = result["transfer2025"], result["savings2026"]
+    print(f"  wrote {OUT.relative_to(ROOT)}")
+    print(f"  2025 twist {t['twist']}  other hand {t['otherHand']}")
+    print(f"  2026 day 1 {s['day1']}  day 2 {s['day2']}")
+
+
+if __name__ == "__main__":
+    main()

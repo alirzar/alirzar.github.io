@@ -1,0 +1,32 @@
+---
+import { getCollection } from 'astro:content';
+import BaseLayout from '../layouts/BaseLayout.astro';
+import PublicationEntry from '../components/PublicationEntry.astro';
+import ReachingTask from '../components/ReachingTask.astro';
+import { SCHOLAR_URL } from '../data/site';
+
+const entries = (await getCollection('publications')).sort((a, b) => a.data.order - b.data.order);
+---
+
+<BaseLayout
+  title="Publications"
+  description="Two studies by Ali Rezaei on how the brain reuses what it learned, each with a figure and a plain-language summary."
+>
+  <div class="wrap">
+    <header class="page-head">
+      <h1>Publications</h1>
+      <p class="page-head__lede">
+        Two studies of what the brain brings back when a learned movement is used again. Try a short version of the
+        task they used, then see each study’s figure and a short summary.
+      </p>
+    </header>
+
+    <ReachingTask />
+
+    {entries.map((entry, i) => <PublicationEntry entry={entry} eager={i === 0} />)}
+
+    <p class="more-link">
+      <a href={SCHOLAR_URL}>Full publication list on Google Scholar</a>
+    </p>
+  </div>
+</BaseLayout>

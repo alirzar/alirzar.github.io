@@ -1,0 +1,14 @@
+---
+import ProfileLinks from './ProfileLinks.astro';
+import { SITE } from '../data/site';
+---
+
+<footer class="site-footer">
+  <div class="site-footer__inner wrap">
+    <p class="site-footer__name">
+      {SITE.name}
+      <span class="site-footer__where">Memory, Action &amp; Perception Laboratory, Queen’s University</span>
+    </p>
+    <ProfileLinks class="profile-links--quiet" />
+  </div>
+</footer>

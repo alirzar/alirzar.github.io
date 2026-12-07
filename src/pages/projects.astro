@@ -1,0 +1,64 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import RegionExplorer from '../components/RegionExplorer.astro';
+import data from '../data/scmaps-regions.json';
+import { GITHUB_URL } from '../data/site';
+
+const SCMAPS = 'https://github.com/alirzar/scmaps';
+const README = 'https://github.com/alirzar/scmaps#readme';
+---
+
+<BaseLayout
+  title="Projects"
+  description="scmaps, Ali Rezaei's Python tool for making maps of subcortical and cerebellar brain regions, with an interactive example."
+>
+  <div class="wrap">
+    <header class="page-head">
+      <h1>Projects</h1>
+    </header>
+
+    <section class="project" aria-labelledby="scmaps-title">
+      <div class="project__intro">
+        <h2 id="scmaps-title">scmaps</h2>
+        <p class="project__lede">A Python tool for making maps of subcortical and cerebellar brain regions.</p>
+        <p>
+          Give scmaps one number per region and it draws the deep structures of the brain as 3-D surfaces, or the
+          cerebellum on a flat map, ready for a paper figure. It works for human and macaque atlases and needs no
+          MATLAB.
+        </p>
+        <p class="project__how">
+          To explore the map, choose a structure and a side; you can also tab to the list and step through it with
+          the arrow keys.
+        </p>
+      </div>
+
+      <RegionExplorer />
+
+      <div class="project__code">
+        <p>Each map above is one call to the package:</p>
+        <pre><code>import scmaps
+
+# the left hippocampus, in gold
+img = scmaps.subcortex_map(
+    layout="grid",
+    highlight=["aHIP-lh", "pHIP-lh"],
+)</code></pre>
+      </div>
+
+      <p class="project__links">
+        <a class="button" href={SCMAPS}>Get scmaps on GitHub</a>
+      </p>
+
+      <p class="project__credits">
+        Maps drawn with scmaps {data.render.scmaps}, which renders the subcortex off-screen with{' '}
+        <a href="https://vtk.org/">VTK</a>. Atlas: {data.atlas.name}, from{' '}
+        {data.atlas.citation.replace(/\.$/, '')} (<a href={data.atlas.url}>doi</a>). See the scmaps{' '}
+        <a href={README}>rendering options and atlas credits</a>.
+      </p>
+    </section>
+
+    <p class="more-link">
+      <a href={GITHUB_URL}>More projects on GitHub</a>
+    </p>
+  </div>
+</BaseLayout>

@@ -1,0 +1,88 @@
+---
+import { render, type CollectionEntry } from 'astro:content';
+import { SITE } from '../data/site';
+
+interface Props {
+  entry: CollectionEntry<'publications'>;
+  /** Load the figure immediately (first entry) rather than lazily. */
+  eager?: boolean;
+}
+
+const { entry, eager = false } = Astro.props;
+const { Content } = await render(entry);
+const d = entry.data;
+const fig = d.figure;
+const id = entry.id.replace(/\/index$/, '');
+const venue = [d.volume && (d.issue ? `${d.volume}(${d.issue})` : d.volume), d.articleNumber]
+  .filter(Boolean)
+  .join(': ');
+---
+
+<article class="pub" aria-labelledby={`${id}-title`}>
+  <p class="pub__meta">
+    <span class="pub__year">{d.year}</span>
+    <span class="pub__journal">{d.journal}</span>
+  </p>
+
+  <div class="pub__body">
+    <h2 class="pub__title" id={`${id}-title`}>{d.title}</h2>
+
+    <p class="pub__citation">
+      {
+        d.authors.map((a, i) => (
+          <>
+            {a === SITE.name ? <strong>{a}</strong> : a}
+            {i < d.authors.length - 2 ? ', ' : i === d.authors.length - 2 ? ' & ' : ''}
+          </>
+        ))
+      }
+      {' '}({d.year}). <i>{d.journal}</i>{venue && ` ${venue}`}.{' '}
+      <a class="pub__doi" href={`https://doi.org/${d.doi}`}>doi:{d.doi}</a>
+    </p>
+
+    <div class="pub__summary">
+      <Content />
+    </div>
+
+    <figure class="pub__figure" aria-labelledby={`${id}-figlabel`}>
+      <div class="plate">
+        <picture>
+          {
+            fig.narrowImage && (
+              <source
+                media="(max-width: 40rem)"
+                srcset={fig.narrowImage.src}
+                width={fig.narrowImage.width}
+                height={fig.narrowImage.height}
+              />
+            )
+          }
+          <img
+            src={fig.image.src}
+            width={fig.image.width}
+            height={fig.image.height}
+            alt={fig.alt}
+            loading={eager ? 'eager' : 'lazy'}
+            decoding="async"
+          />
+        </picture>
+      </div>
+      <figcaption class="pub__caption">
+        <p>
+          <span class="pub__figlabel" id={`${id}-figlabel`}>{fig.label}.</span>{' '}{fig.caption}
+        </p>
+        <p class="pub__credit">
+          {fig.adaptation}{' '}Figure from {fig.credit},{' '}<a href={fig.licence.url}>{fig.licence.name}</a>.{' '}
+          <a href={fig.sourceUrl}>See the complete figure</a>{' · '}<a href={fig.image.src}
+            >Open this image at full size</a
+          >
+        </p>
+      </figcaption>
+    </figure>
+
+    <p class="pub__links">
+      <a class="button" href={d.paperUrl}>Read the paper</a>
+      <a class="button" href={d.codeUrl}>View the code</a>
+    </p>
+  </div>
+</article>

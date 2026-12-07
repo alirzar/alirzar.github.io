@@ -1,0 +1,704 @@
+---
+// "Try the task": a short browser version of the reaching task from both papers.
+// Logic lives in src/scripts/reaching-task.ts; the studies' curves in
+// src/data/reaching-study-curves.json (made by scripts/task/extract_study_curves.py).
+import curves from '../data/reaching-study-curves.json';
+import { binPoints, renderChart } from '../scripts/reaching-task';
+
+const t25 = curves.transfer2025;
+const s26 = curves.savings2026;
+const round = (v: number) => Math.round(v);
+
+// The chart before anyone plays: the 2025 group curve alone.
+const initialChart = renderChart({
+  width: 560,
+  height: 290,
+  segments: [
+    { label: 'Practice', n: 8 },
+    { label: 'Twist on', n: 40 },
+    { label: 'Other hand', n: 16 },
+  ],
+  series: [{ kind: 'study', lines: [binPoints(t25.twist, 9), binPoints(t25.otherHand, 49)] }],
+  title: 'Error by reach',
+  desc: `The 2025 study's group curve: about ${round(t25.twist[0])}° in the first eight twisted reaches, falling to about ${round(t25.twist[4])}°, and about ${round(t25.otherHand[0])}° in the first eight reaches with the other hand.`,
+});
+
+const dataLinks = {
+  2025: `${t25.source.repository}/blob/${t25.source.commit}/${t25.source.file}`,
+  2026: s26.source.file,
+};
+---
+
+<section class="task" id="try-the-task" aria-labelledby="task-title" data-task>
+  <div class="task__intro">
+    <h2 id="task-title">Try the task</h2>
+    <p>
+      Both studies used a version of the same reaching task. Here is a short one: bring the cursor into the circle in the
+      middle and hold still until a target appears, then slice through the target in one quick move. After eight
+      practice reaches, the screen changes how your movements map onto the cursor.
+    </p>
+    <p class="task__how">
+      It works with a mouse, trackpad, pen or finger. With a keyboard, press Space to show a target, the arrow keys to
+      aim and Space to reach.
+    </p>
+  </div>
+
+  <div class="task__layout">
+    <div class="task__play">
+      <p class="task__hud" aria-hidden="true">
+        <span data-task-block>Practice</span>
+        <span data-task-count>48 reaches</span>
+        <span data-task-hits></span>
+      </p>
+      <div
+        class="task__stage plate"
+        data-task-stage
+        tabindex="-1"
+        aria-label="Reaching task"
+        aria-describedby="task-keys"
+      >
+        <canvas class="task__canvas" data-task-canvas aria-hidden="true"></canvas>
+        <p class="task__notice" data-task-notice aria-hidden="true"></p>
+        <div class="task__cover" data-task-cover>
+          <div class="task__cover-body" data-task-cover-body hidden></div>
+          <noscript><p>The task needs JavaScript. The chart shows the studies’ results.</p></noscript>
+        </div>
+      </div>
+      <div class="task__controls">
+        <button class="button button--quiet" type="button" data-task-stop hidden>Stop</button>
+      </div>
+      <p id="task-keys" class="visually-hidden">
+        Keyboard: press Space or an arrow key to show the target, the left and right arrow keys to aim (hold Shift for
+        smaller steps) and Space to reach. Escape stops.
+      </p>
+      <p class="visually-hidden" aria-live="polite" data-task-live></p>
+      <div class="task__results" data-task-results hidden></div>
+    </div>
+
+    <div class="task__side">
+      <figure class="task__figure">
+        <div class="task__chart" data-task-chart set:html={initialChart} />
+        <ul class="task__legend" data-task-legend>
+          <li>
+            <svg width="28" height="12" aria-hidden="true"><line class="chart__line chart__line--study" x1="1" x2="27" y1="6" y2="6"></line><circle class="chart__point chart__point--study" cx="14" cy="6" r="3.4"></circle></svg>
+            2025 study, mean of {t25.people} people
+          </li>
+        </ul>
+        <figcaption class="task__caption">
+          A new plot of published data, not a figure from the papers: group means per eight reaches, computed from
+          the <a href={dataLinks[2025]}>2025 study’s figure data</a> and the <a href={dataLinks[2026]}
+            >2026 study’s S1 Data</a
+          >. Errors are in degrees; positive means the cursor landed clockwise of the target.
+        </figcaption>
+      </figure>
+      {/* Kept on one line: Astro's HTML compression drops spaces at line breaks next to expressions. */}
+      <p class="task__studies"><strong>In the studies.</strong> In the 2025 study, the {t25.people} people missed by about {round(t25.twist[0])}° over their first eight twisted reaches and by about {round(t25.twist[4])}° over reaches 33 to 40. With the other, untrained hand they started at about {round(t25.otherHand[0])}°. In the 2026 study, the {s26.people} people started at about {round(s26.day1[0])}° on day 1 and about {round(s26.day2[0])}° on day 2. These numbers are computed from the published data, not quoted from the papers.</p>
+    </div>
+  </div>
+
+  <p class="task__note">
+    A simplified version: the studies used a touchpad (2025) or a force sensor (2026) in an MRI scanner, hundreds of
+    reaches, and a washout block before day 2. Your results stay in this browser and are saved only if you ask.
+  </p>
+</section>
+
+<script>
+  import {
+    BLOCK_LABELS,
+    RUNS,
+    ReachingTask,
+    binMedians,
+    binPoints,
+    clockLabel,
+    errorsOf,
+    geometry,
+    median,
+    renderChart,
+    type ChartSeries,
+    type TaskEvent,
+    type Trial,
+    type ViewState,
+  } from '../scripts/reaching-task';
+  import curves from '../data/reaching-study-curves.json';
+
+  type RunName = keyof typeof RUNS;
+  interface Saved {
+    v: 1;
+    savedAt: number;
+    twist: number[];
+    keys: boolean;
+  }
+
+  const INK = '#23211f';
+  const ACCENT = '#eb5868';
+  const RING = '#ddd6cb';
+  const FAINT = '#b9b1a5';
+  const KEY = 'reaching-task:v1';
+  const SAVINGS_AFTER_HOURS = 12; // below this, a return visit isn't the studies' next-day comparison
+
+  const t25 = curves.transfer2025;
+  const s26 = curves.savings2026;
+  const deg = (v: number) => `${Math.round(v)}°`;
+  const first8 = (xs: number[]) => median(xs.slice(0, 8));
+  const last8 = (xs: number[]) => median(xs.slice(-8));
+  const usedKeys = (ts: Trial[]) => ts.some((t) => t.mode === 'keys');
+
+  function loadSaved(): Saved | null {
+    try {
+      const d = JSON.parse(localStorage.getItem(KEY) ?? 'null');
+      if (
+        d &&
+        d.v === 1 &&
+        Number.isFinite(d.savedAt) &&
+        d.savedAt <= Date.now() &&
+        Array.isArray(d.twist) &&
+        d.twist.length === RUNS.first[1].n &&
+        d.twist.every((x: unknown) => typeof x === 'number' && Number.isFinite(x)) &&
+        typeof d.keys === 'boolean'
+      )
+        return d as Saved;
+    } catch {
+      // unreadable or blocked storage: behave as if nothing was saved
+    }
+    return null;
+  }
+
+  function store(d: Saved): boolean {
+    try {
+      localStorage.setItem(KEY, JSON.stringify(d));
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  function forgetSaved(): void {
+    try {
+      localStorage.removeItem(KEY);
+    } catch {
+      // nothing to do
+    }
+  }
+
+  function ago(ms: number): string {
+    const minutes = Math.max(1, Math.round(ms / 60000));
+    if (minutes < 60) return `${minutes} minute${minutes === 1 ? '' : 's'}`;
+    const hours = Math.round(minutes / 60);
+    if (hours < 48) return `${hours} hour${hours === 1 ? '' : 's'}`;
+    const days = Math.round(hours / 24);
+    return `${days} days`;
+  }
+
+  function legendItem(kind: ChartSeries['kind'], text: string): string {
+    const dash = kind === 'you' ? '<circle class="chart__dot chart__dot--you" cx="5" cy="6" r="2.6"></circle>' : '';
+    return `<li><svg width="28" height="12" aria-hidden="true">${dash}<line class="chart__line chart__line--${kind}" x1="1" x2="27" y1="6" y2="6"></line><circle class="chart__point chart__point--${kind}" cx="16" cy="6" r="3.4"></circle></svg>${text}</li>`;
+  }
+
+  for (const root of document.querySelectorAll<HTMLElement>('[data-task]')) setup(root);
+
+  function setup(root: HTMLElement): void {
+    const q = <T extends Element>(sel: string) => root.querySelector<T>(sel)!;
+    const stage = q<HTMLElement>('[data-task-stage]');
+    const canvas = q<HTMLCanvasElement>('[data-task-canvas]');
+    const ctx = canvas.getContext('2d')!;
+    const cover = q<HTMLElement>('[data-task-cover]');
+    const coverBody = q<HTMLElement>('[data-task-cover-body]');
+    const notice = q<HTMLElement>('[data-task-notice]');
+    const live = q<HTMLElement>('[data-task-live]');
+    const hudBlock = q<HTMLElement>('[data-task-block]');
+    const hudCount = q<HTMLElement>('[data-task-count]');
+    const hudHits = q<HTMLElement>('[data-task-hits]');
+    const stopButton = q<HTMLButtonElement>('[data-task-stop]');
+    const chartBox = q<HTMLElement>('[data-task-chart]');
+    const legend = q<HTMLElement>('[data-task-legend]');
+    const results = q<HTMLElement>('[data-task-results]');
+
+    let size = 0;
+    let task: ReachingTask | null = null;
+    let run: RunName | null = null;
+    let firstTrials: Trial[] | null = null; // this visit's first run
+    let otherTrials: Trial[] | null = null;
+    let relearnTrials: Trial[] | null = null;
+    let saved = loadSaved();
+    let raf = 0;
+    let noticeTimer = 0;
+
+    // ---- drawing ----
+
+    function circle(x: number, y: number, r: number): void {
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+    }
+
+    function draw(v: ViewState | null): void {
+      if (!size) return;
+      const dpr = canvas.width / size;
+      const c = size / 2;
+      const g = task ? task.geo : geometry(size);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, size, size);
+
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = RING;
+      circle(c, c, g.ring);
+      ctx.stroke();
+
+      if (v?.distanceRing) {
+        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = FAINT;
+        circle(c, c, v.distanceRing);
+        ctx.stroke();
+      }
+
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = INK;
+      circle(c, c, g.start);
+      ctx.stroke();
+      if (v && v.holdProgress > 0) {
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(c, c, g.start + 5, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * v.holdProgress);
+        ctx.stroke();
+      }
+
+      if (v?.target) {
+        const [tx, ty] = v.target;
+        ctx.fillStyle = ACCENT;
+        circle(c + tx, c + ty, g.target);
+        ctx.fill();
+        if (v.hit) {
+          ctx.lineWidth = 3;
+          ctx.strokeStyle = INK;
+          circle(c + tx, c + ty, g.target + 5);
+          ctx.stroke();
+        }
+      }
+
+      if (v?.aim != null) {
+        const r = (v.aim * Math.PI) / 180;
+        ctx.setLineDash([6, 6]);
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = INK;
+        ctx.beginPath();
+        ctx.moveTo(c + Math.cos(r) * (g.start + 6), c + Math.sin(r) * (g.start + 6));
+        ctx.lineTo(c + Math.cos(r) * g.ring, c + Math.sin(r) * g.ring);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
+      if (v?.cursor) {
+        ctx.fillStyle = INK;
+        circle(c + v.cursor[0], c + v.cursor[1], g.cursor);
+        ctx.fill();
+      }
+    }
+
+    function resize(): void {
+      const w = canvas.clientWidth;
+      if (!w) return;
+      size = w;
+      const dpr = Math.min(window.devicePixelRatio || 1, 3);
+      canvas.width = Math.round(w * dpr);
+      canvas.height = Math.round(w * dpr);
+      task?.setSize(w);
+      draw(task ? task.view(performance.now()) : null);
+    }
+
+    function loop(): void {
+      cancelAnimationFrame(raf);
+      const frame = (now: number) => {
+        const current = task;
+        if (!current) return;
+        current.tick(now);
+        if (task !== current) return; // the run ended or was stopped during this tick
+        draw(current.view(now));
+        if (current.phase !== 'done') raf = requestAnimationFrame(frame);
+      };
+      raf = requestAnimationFrame(frame);
+    }
+
+    // ---- chart ----
+
+    function youSeries(trials: Trial[], offset: number): ChartSeries {
+      const dots = trials.map((t) => ({ x: offset + t.n, y: t.error, open: t.mode === 'keys' || t.slow }));
+      const lines: { x: number; y: number }[][] = [];
+      let start = 0;
+      for (const block of RUNS[runOf(trials)]) {
+        lines.push(binPoints(binMedians(errorsOf(trials, block.name)), offset + start + 1));
+        start += block.n;
+      }
+      return { kind: 'you', lines, dots };
+    }
+
+    function runOf(trials: Trial[]): RunName {
+      if (trials === otherTrials) return 'other';
+      if (trials === relearnTrials) return 'relearn';
+      return 'first';
+    }
+
+    let chartWidth = 0;
+    function renderChartNow(force = true): void {
+      const width = Math.round(chartBox.clientWidth) || 560;
+      if (!force && width === chartWidth) return;
+      chartWidth = width;
+      const height = Math.round(Math.min(Math.max(width * 0.55, 230), 300));
+      const relearnView = run === 'relearn' || (!firstTrials && saved !== null);
+      if (relearnView) {
+        const series: ChartSeries[] = [
+          { kind: 'study', lines: [binPoints(s26.day1, 9)] },
+          { kind: 'study-alt', lines: [binPoints(s26.day2, 9)] },
+        ];
+        if (saved) series.push({ kind: 'you-before', lines: [binPoints(binMedians(saved.twist), 9)] });
+        if (relearnTrials?.length) series.push(youSeries(relearnTrials, 0));
+        chartBox.innerHTML = renderChart({
+          width,
+          height,
+          segments: [
+            { label: 'Practice', n: 8 },
+            { label: 'Twist on', n: 40 },
+          ],
+          series,
+          title: 'Error by reach, first time and today',
+          desc: `Your errors today and last time, with the 2026 study's day 1 and day 2 group curves (about ${deg(s26.day1[0])} and ${deg(s26.day2[0])} at the start of the twist).`,
+        });
+        legend.innerHTML = [
+          ...(relearnTrials?.length ? [legendItem('you', 'You today: each reach, and the median of every 8')] : []),
+          ...(saved ? [legendItem('you-before', 'You last time')] : []),
+          legendItem('study', `2026 study, day 1 (mean of ${s26.people} people)`),
+          legendItem('study-alt', '2026 study, day 2'),
+        ].join('');
+      } else {
+        const series: ChartSeries[] = [{ kind: 'study', lines: [binPoints(t25.twist, 9), binPoints(t25.otherHand, 49)] }];
+        if (firstTrials?.length) {
+          const you = youSeries(firstTrials, 0);
+          if (otherTrials?.length) {
+            const other = youSeries(otherTrials, 48);
+            you.lines.push(...other.lines);
+            you.dots!.push(...other.dots!);
+          }
+          series.push(you);
+        }
+        chartBox.innerHTML = renderChart({
+          width,
+          height,
+          segments: [
+            { label: 'Practice', n: 8 },
+            { label: 'Twist on', n: 40 },
+            { label: 'Other hand', n: 16 },
+          ],
+          series,
+          title: 'Error by reach',
+          desc: firstTrials?.length
+            ? `Your error on each reach so far, with the 2025 study's group curve.`
+            : `The 2025 study's group curve: about ${deg(t25.twist[0])} in the first eight twisted reaches, falling to about ${deg(t25.twist[4])}, and about ${deg(t25.otherHand[0])} in the first eight reaches with the other hand.`,
+        });
+        legend.innerHTML = [
+          ...(firstTrials?.length ? [legendItem('you', 'You: each reach, and the median of every 8')] : []),
+          legendItem('study', `2025 study, mean of ${t25.people} people`),
+        ].join('');
+      }
+    }
+
+    // ---- text ----
+
+    function say(text: string): void {
+      live.textContent = '';
+      window.setTimeout(() => (live.textContent = text), 30);
+    }
+
+    function flash(text: string, announce: boolean): void {
+      notice.textContent = text;
+      window.clearTimeout(noticeTimer);
+      noticeTimer = window.setTimeout(() => (notice.textContent = ''), 1200);
+      if (announce) say(text);
+    }
+
+    function updateHud(): void {
+      if (!task) return;
+      const done = task.trials.length;
+      hudBlock.textContent = BLOCK_LABELS[task.block.name];
+      hudCount.textContent = `Reach ${Math.min(done + 1, task.total)} of ${task.total}`;
+      hudHits.textContent = `${task.hits} hit${task.hits === 1 ? '' : 's'}`;
+    }
+
+    // ---- cover and results ----
+
+    function showCover(html: string, focusSelector?: string): void {
+      coverBody.innerHTML = html;
+      coverBody.hidden = false;
+      cover.hidden = false;
+      if (focusSelector) coverBody.querySelector<HTMLElement>(focusSelector)?.focus();
+    }
+
+    function idleCover(): void {
+      if (saved) {
+        showCover(
+          `<p><strong>Welcome back.</strong> You learned the twist ${ago(Date.now() - saved.savedAt)} ago. See how fast it comes back.</p>
+           <p class="task__cover-actions"><button class="button" type="button" data-act="relearn">Relearn the twist</button></p>
+           <p class="task__cover-actions"><button class="button button--quiet" type="button" data-act="first">Start from scratch</button>
+           <button class="button button--quiet" type="button" data-act="forget">Forget my results</button></p>`,
+        );
+      } else {
+        showCover(
+          `<p>48 reaches, about two minutes.</p>
+           <p class="task__cover-actions"><button class="button" type="button" data-act="first">Start</button></p>`,
+        );
+      }
+      hudBlock.textContent = saved ? 'Welcome back' : 'Practice';
+      hudCount.textContent = '48 reaches';
+      hudHits.textContent = '';
+    }
+
+    function startRun(name: RunName): void {
+      run = name;
+      task = new ReachingTask(RUNS[name], { onEvent });
+      task.setSize(size);
+      if (name === 'first') {
+        firstTrials = task.trials;
+        otherTrials = null;
+        relearnTrials = null;
+      } else if (name === 'other') otherTrials = task.trials;
+      else relearnTrials = task.trials;
+      cover.hidden = true;
+      results.hidden = true;
+      stopButton.hidden = false;
+      root.classList.add('is-running');
+      // While a run is on, the stage takes the keys (screen readers pass them through).
+      stage.setAttribute('role', 'application');
+      stage.tabIndex = 0;
+      task.begin();
+      updateHud();
+      renderChartNow();
+      stage.focus({ preventScroll: true });
+      say(
+        `${name === 'other' ? 'Use your other hand. ' : ''}Move into the centre circle and hold still until a target appears, then slice through it in one quick move. With a keyboard, press Space to show a target, the arrow keys to aim, and Space to reach.`,
+      );
+      loop();
+    }
+
+    function endStage(): void {
+      root.classList.remove('is-running');
+      stage.removeAttribute('role');
+      stage.tabIndex = -1;
+    }
+
+    function stopRun(): void {
+      cancelAnimationFrame(raf);
+      const stopped = run;
+      task = null;
+      run = null;
+      endStage();
+      stopButton.hidden = true;
+      notice.textContent = '';
+      if (stopped === 'first') firstTrials = null;
+      if (stopped === 'other') otherTrials = null;
+      if (stopped === 'relearn') relearnTrials = null;
+      draw(null);
+      renderChartNow();
+      if (stopped === 'other' && firstTrials) showResults('first');
+      else idleCover();
+    }
+
+    function onEvent(e: TaskEvent): void {
+      switch (e.type) {
+        case 'block':
+        case 'target':
+          updateHud();
+          if (e.type === 'target' && e.mode === 'keys')
+            say(`Reach ${e.n} of ${e.total}. Target at ${clockLabel(e.angle)}. Aim with the arrow keys, then press Space.`);
+          break;
+        case 'trial': {
+          updateHud();
+          renderChartNow();
+          const t = e.trial;
+          const text = t.hit
+            ? 'Hit'
+            : `Missed by ${Math.round(Math.abs(t.error))}° ${t.error > 0 ? 'clockwise' : 'counterclockwise'}`;
+          flash(text, t.mode === 'keys');
+          break;
+        }
+        case 'notice':
+          flash(e.text, true);
+          break;
+        case 'done': {
+          const finished = run!;
+          cancelAnimationFrame(raf);
+          endStage();
+          stopButton.hidden = true;
+          task = null;
+          draw(null);
+          renderChartNow();
+          showResults(finished);
+          break;
+        }
+      }
+    }
+
+    function actions(...buttons: [string, string, boolean?][]): string {
+      return `<p class="task__actions">${buttons
+        .map(([act, label, quiet]) => `<button class="button${quiet ? ' button--quiet' : ''}" type="button" data-act="${act}">${label}</button>`)
+        .join(' ')}</p>`;
+    }
+
+    function showResults(which: RunName): void {
+      let html = '<h3 tabindex="-1">Your results</h3>';
+      if (which === 'first' && firstTrials) {
+        const twist = errorsOf(firstTrials, 'twist');
+        const a = first8(twist);
+        const b = last8(twist);
+        html += `<p>Your first eight twisted reaches missed by a median of ${deg(a)}; your last eight, by ${deg(b)}. The screen was turning every movement 45° clockwise${
+          b <= a - 5
+            ? ', and you adapted by aiming counterclockwise of the targets.'
+            : '. Forty reaches is not many to adapt in; the studies used hundreds.'
+        }</p>`;
+        html += usedKeys(firstTrials)
+          ? '<p>You used the keyboard for some reaches. That tests aiming rather than reaching, so your numbers don’t compare directly with the studies.</p>'
+          : `<p>The ${t25.people} people in the 2025 study started at about ${deg(t25.twist[0])} and were at about ${deg(t25.twist[4])} by reaches 33 to 40 (computed from the study’s published data).</p>`;
+        html += `<p>Next, switch to your other hand: in the 2025 study, people trained one hand and then tried the other.</p>`;
+        html += actions(['other', 'Switch hands (16 reaches)'], ['save', 'Come back tomorrow'], ['first', 'Start over', true]);
+      } else if (which === 'other' && firstTrials && otherTrials) {
+        const a = first8(errorsOf(firstTrials, 'twist'));
+        const o = first8(errorsOf(otherTrials, 'other'));
+        html += `<p>With your other hand, your first eight reaches missed by a median of ${deg(o)}, against ${deg(a)} when you first met the twist${
+          o <= a - 5
+            ? ', so part of what your first hand learned carried over.'
+            : '. Not much carried over this time; in the study, how much carried over varied from person to person.'
+        }</p>`;
+        if (!usedKeys(firstTrials) && !usedKeys(otherTrials))
+          html += `<p>In the 2025 study, people started at about ${deg(t25.otherHand[0])} with their untrained left hand, against about ${deg(t25.twist[0])} at the start of learning with the right (computed from the published data).</p>`;
+        html += `<p>Some of the brain activity patterns observed during initial learning reappeared during transfer, particularly in the default mode network. <a href="#2025-motor-transfer-title">Read about the 2025 study</a></p>`;
+        html += actions(['save', 'Come back tomorrow'], ['first', 'Start over', true]);
+      } else if (which === 'relearn' && relearnTrials && saved) {
+        const before = first8(saved.twist);
+        const now = first8(errorsOf(relearnTrials, 'relearn'));
+        const elapsed = Date.now() - saved.savedAt;
+        const nextDay = elapsed >= SAVINGS_AFTER_HOURS * 3600000;
+        html += `<p>Your first eight twisted reaches missed by a median of ${deg(now)} today, against ${deg(before)} the first time, ${ago(elapsed)} ago. ${
+          now <= before - 5
+            ? nextDay
+              ? 'Relearning faster like this is called savings.'
+              : 'It came back faster, but the 2026 study waited a full day; come back tomorrow for that comparison.'
+            : 'It didn’t come back faster this time.'
+        }</p>`;
+        if (!saved.keys && !usedKeys(relearnTrials))
+          html += `<p>In the 2026 study, people started at about ${deg(s26.day1[0])} on day 1 and about ${deg(s26.day2[0])} on day 2 (computed from the published data).</p>`;
+        html += `<p>Relearning was associated with the return of a pattern of brain network organization from initial practice, mainly in the default mode network. <a href="#2026-motor-savings-title">Read about the 2026 study</a></p>`;
+        html += actions(['relearn', 'Relearn again'], ['first', 'Start from scratch', true], ['forget', 'Forget my results', true]);
+      } else {
+        idleCover();
+        return;
+      }
+      results.innerHTML = html;
+      results.hidden = false;
+      results.querySelector<HTMLElement>('h3')?.focus();
+    }
+
+    function saveForTomorrow(): void {
+      if (!firstTrials) return;
+      const twist = errorsOf(firstTrials, 'twist');
+      const ok = store({ v: 1, savedAt: Date.now(), twist, keys: usedKeys(firstTrials) });
+      if (ok) saved = loadSaved();
+      const note = document.createElement('p');
+      note.className = 'task__saved';
+      note.innerHTML = ok
+        ? 'Saved in this browser: your forty twisted reaches and the time, nothing else. Come back tomorrow and the task will offer to relearn the twist. <button class="button button--quiet" type="button" data-act="forget">Forget my results</button>'
+        : 'This browser didn’t let the page save anything, so your results last only until you leave.';
+      results.querySelector('.task__saved')?.remove();
+      results.querySelector('[data-act="save"]')?.closest('.task__actions')?.after(note);
+      say(note.textContent ?? '');
+    }
+
+    // ---- input ----
+
+    function handFrom(e: PointerEvent): [number, number] {
+      const r = canvas.getBoundingClientRect();
+      return [e.clientX - r.left - r.width / 2, e.clientY - r.top - r.height / 2];
+    }
+
+    function feed(e: PointerEvent): void {
+      if (!task || task.phase === 'done') return;
+      const coarse = e.pointerType === 'touch';
+      const list = typeof e.getCoalescedEvents === 'function' ? e.getCoalescedEvents() : [];
+      for (const ev of list.length ? list : [e]) {
+        const [x, y] = handFrom(ev);
+        task.pointer(x, y, ev.timeStamp, coarse);
+      }
+    }
+
+    canvas.addEventListener('pointerdown', (e) => {
+      if (!task) return;
+      if (e.pointerType !== 'mouse') canvas.setPointerCapture(e.pointerId);
+      feed(e);
+    });
+    canvas.addEventListener('pointermove', feed);
+    canvas.addEventListener('pointerup', (e) => {
+      if (task && e.pointerType === 'touch') task.pointerLost(e.timeStamp, 'lift');
+    });
+    canvas.addEventListener('pointercancel', (e) => task?.pointerLost(e.timeStamp, 'lift'));
+    canvas.addEventListener('pointerleave', (e) => {
+      if (!task || e.pointerType === 'touch') return;
+      feed(e);
+      task?.pointerLost(e.timeStamp, 'leave');
+    });
+    canvas.addEventListener('contextmenu', (e) => {
+      if (task) e.preventDefault();
+    });
+
+    stage.addEventListener('keydown', (e) => {
+      if (!task || task.phase === 'done') return;
+      const now = performance.now();
+      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+        e.preventDefault();
+        const wasAiming = task.phase === 'aim';
+        const step = e.shiftKey ? 5 : 15;
+        task.aim(e.key === 'ArrowLeft' ? -step : step, now);
+        if (wasAiming) say(`Aiming at ${clockLabel(task.aimAngle)}.`);
+      } else if (e.key === ' ' || e.key === 'Enter') {
+        e.preventDefault();
+        task.launch(now);
+      } else if (e.key === 'Escape') {
+        e.preventDefault();
+        stopRun();
+      }
+    });
+
+    root.addEventListener('click', (e) => {
+      const button = (e.target as Element).closest<HTMLButtonElement>('button[data-act]');
+      if (!button) return;
+      const act = button.dataset.act;
+      if (act === 'first') startRun('first');
+      else if (act === 'relearn') startRun('relearn');
+      else if (act === 'other')
+        showCover(
+          `<p><strong>Switch hands.</strong> Use your other hand for the next 16 reaches: the other thumb or finger on a phone, or move the mouse or trackpad to your other hand.</p>
+           <p class="task__cover-actions"><button class="button" type="button" data-act="go-other">Start with the other hand</button></p>`,
+          '[data-act="go-other"]',
+        );
+      else if (act === 'go-other') startRun('other');
+      else if (act === 'save') saveForTomorrow();
+      else if (act === 'forget') {
+        forgetSaved();
+        saved = null;
+        relearnTrials = null;
+        if (run === 'relearn') run = null;
+        results.querySelector('.task__saved')?.remove();
+        if (!firstTrials) {
+          results.hidden = true;
+          idleCover();
+        }
+        renderChartNow();
+        say('Your saved results are gone.');
+      }
+    });
+    stopButton.addEventListener('click', stopRun);
+
+    // ---- start ----
+
+    new ResizeObserver(resize).observe(canvas);
+    new ResizeObserver(() => renderChartNow(false)).observe(chartBox);
+    resize();
+    renderChartNow();
+    idleCover();
+    root.classList.add('is-ready');
+  }
+</script>

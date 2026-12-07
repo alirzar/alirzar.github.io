@@ -1,0 +1,149 @@
+---
+// The scmaps explorer: one pre-rendered map per region (scripts/scmaps/make_region_maps.py),
+// swapped by a native radio group. The default region is in the static HTML, so a labelled
+// map shows before any script runs.
+import data from '../data/scmaps-regions.json';
+
+type Region = (typeof data.regions)[number];
+
+const { atlas, render: r, roiNames } = data;
+const roiName = (code: string) => roiNames[code.replace(/-(lh|rh)$/, '') as keyof typeof roiNames];
+
+const list = (items: string[]) =>
+  items.length < 3 ? items.join(' and ') : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`;
+
+const lower = (label: string) => label.charAt(0).toLowerCase() + label.slice(1);
+
+const view = (region: Region) => {
+  const src = `/${r.dir}/${region.image}`;
+  const alt = `Subcortical structures of both hemispheres, drawn in grey in four views (lateral views on top, medial views below; left hemisphere on the left), with the ${lower(region.label)} in gold.`;
+  const desc = `Gold marks the ${lower(region.label)}: ${atlas.short} regions ${list(
+    region.rois.map((code) => `${code} (${roiName(code)})`),
+  )}.`;
+  return { src, alt, desc };
+};
+
+const initial = data.regions.find((x) => x.id === data.default) ?? data.regions[0];
+const first = view(initial);
+
+// Rows of the selector: one per structure, with its left and right regions.
+const structures = [...new Set(data.regions.map((x) => x.structure))].map((structure) => ({
+  structure,
+  sides: data.regions.filter((x) => x.structure === structure),
+}));
+---
+
+<div class="explorer" data-explorer>
+  <figure class="explorer__figure" aria-labelledby="explorer-name">
+    <div class="plate explorer__plate">
+      <div class="explorer__cols" aria-hidden="true">
+        <span>Left hemisphere</span>
+        <span>Right hemisphere</span>
+      </div>
+      <div class="explorer__stage">
+        <div class="explorer__rows" aria-hidden="true">
+          <span>Lateral view</span>
+          <span>Medial view</span>
+        </div>
+        <img
+          class="explorer__image"
+          src={first.src}
+          width={r.width}
+          height={r.height}
+          alt={first.alt}
+          decoding="async"
+          data-explorer-image
+        />
+      </div>
+    </div>
+    <figcaption class="explorer__caption">
+      <p class="explorer__name" id="explorer-name" data-explorer-name>{initial.label}</p>
+      <p class="explorer__desc" aria-live="polite" data-explorer-desc>{first.desc}</p>
+      <p class="explorer__atlas">
+        Atlas: {atlas.name} (<a href={atlas.url}>Tian et al., 2020</a>). Lateral views show each side
+        from the outside, medial views from the midline.
+      </p>
+    </figcaption>
+  </figure>
+
+  <fieldset class="explorer__controls">
+    <legend class="explorer__legend">Choose a region</legend>
+    <div class="explorer__grid">
+      <span class="explorer__head" aria-hidden="true"></span>
+      <span class="explorer__head" aria-hidden="true">Left</span>
+      <span class="explorer__head" aria-hidden="true">Right</span>
+      {
+        structures.map(({ structure, sides }) => (
+          <>
+            <span class="explorer__structure" aria-hidden="true">
+              {structure}
+            </span>
+            {sides.map((region) => {
+              const v = view(region);
+              return (
+                <label class="chip">
+                  <input
+                    type="radio"
+                    name="scmaps-region"
+                    value={region.id}
+                    checked={region.id === initial.id}
+                    data-src={v.src}
+                    data-alt={v.alt}
+                    data-label={region.label}
+                    data-desc={v.desc}
+                  />
+                  {/* Visible text is the side; the hidden rest makes the name "Left hippocampus". */}
+                  <span class="chip__face">
+                    {region.label.split(' ')[0]}
+                    <span class="visually-hidden">{` ${region.label.split(' ').slice(1).join(' ')}`}</span>
+                  </span>
+                </label>
+              );
+            })}
+          </>
+        ))
+      }
+    </div>
+    <noscript><p class="explorer__noscript">Switching regions needs JavaScript; the map above shows the {lower(initial.label)}.</p></noscript>
+  </fieldset>
+</div>
+
+<script>
+  for (const root of document.querySelectorAll<HTMLElement>('[data-explorer]')) {
+    const img = root.querySelector<HTMLImageElement>('[data-explorer-image]')!;
+    const name = root.querySelector<HTMLElement>('[data-explorer-name]')!;
+    const desc = root.querySelector<HTMLElement>('[data-explorer-desc]')!;
+    const inputs = [...root.querySelectorAll<HTMLInputElement>('input[type="radio"]')];
+    let latest = 0;
+
+    // Fetch every map once the visitor reaches for the controls, so stepping through
+    // the list with the arrow keys swaps images without waiting.
+    let warmed = false;
+    const warm = () => {
+      if (warmed) return;
+      warmed = true;
+      for (const input of inputs) new Image().src = input.dataset.src!;
+    };
+    root.addEventListener('pointerover', warm, { once: true });
+    root.addEventListener('focusin', warm, { once: true });
+
+    root.addEventListener('change', async (event) => {
+      const input = event.target;
+      if (!(input instanceof HTMLInputElement) || input.type !== 'radio') return;
+      const { src, alt, label, desc: text } = input.dataset;
+      const ticket = ++latest;
+      const next = new Image();
+      next.src = src!;
+      try {
+        await next.decode();
+      } catch {
+        // Show the new name and description even if the image could not be decoded early.
+      }
+      if (ticket !== latest) return; // a newer choice arrived meanwhile
+      img.src = src!;
+      img.alt = alt!;
+      name.textContent = label!;
+      desc.textContent = text!;
+    });
+  }
+</script>

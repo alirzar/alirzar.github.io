@@ -1,0 +1,36 @@
+# build output
+dist/
+
+# generated types and caches
+.astro/
+
+# dependencies
+node_modules/
+
+# logs
+npm-debug.log*
+
+# environment variables
+.env
+.env.production
+
+# OS and editor files
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+.idea/
+
+# Python environments and caches used by the asset scripts
+.venv/
+__pycache__/
+scripts/figures/.cache/
+scripts/task/.cache/
+scripts/brain/.cache/
+
+# Kept on this computer only: the original brief, local Claude Code settings,
+# and full-size originals of images the site uses in smaller copies
+/WEBSITE-PLAN.md
+/BUILD-PROMPT.md
+/.claude/
+/originals/

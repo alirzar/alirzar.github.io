@@ -1,0 +1,271 @@
+---
+// The 3-D brain on Home. The static HTML has a still image of the first frame
+// (scripts/brain/make_brain.py) and the network descriptions; the WebGL view and its
+// mesh load only when the section nears the viewport, and only if WebGL works. Without
+// it, the still stays and the network buttons still show their descriptions.
+import cfg from '../data/brain-view.json';
+import data from '../data/brain/brain-data.json';
+import meshUrl from '../data/brain/cortex.bin?url';
+import stillUrl from '../data/brain/cortex-still.webp?url';
+
+const initial = cfg.networks.find((n) => n.id === cfg.initialNetwork)!;
+const lower = (name: string) => name.charAt(0).toLowerCase() + name.slice(1);
+const changedHere = data.networks[initial.id as keyof typeof data.networks].changed;
+const paper2025 = '/publications/#2025-motor-transfer-title';
+const hcpTerms =
+  'https://www.humanconnectome.org/study/hcp-young-adult/document/wu-minn-hcp-consortium-open-access-data-use-terms';
+---
+
+<section class="brain wrap" aria-labelledby="brain-title" data-brain data-mesh={meshUrl}>
+  <div class="brain__head">
+    <h2 id="brain-title">Brain networks</h2>
+    <p class="brain__lede">The cortex, the brain’s outer layer, can be divided into regions and grouped into networks whose activity tends to rise and fall together. Both of my studies found their main learning-related patterns in the default mode network, lit here in red.</p>
+  </div>
+
+  <div class="brain__body">
+    <figure class="brain__figure">
+      <div class="brain__stage" style={`aspect-ratio: ${cfg.view.aspect}`} data-brain-stage>
+        <img
+          class="brain__still"
+          src={stillUrl}
+          width={cfg.still.width}
+          height={cfg.still.height}
+          alt="A brain seen from the left, slightly from behind and above. The default mode network is in red: patches at the front of the brain, along the side of the temporal lobe and at the back of the parietal lobe."
+          decoding="async"
+          data-brain-still
+        />
+        <p class="brain__status" data-brain-status hidden>Loading the 3-D brain…</p>
+      </div>
+      <figcaption class="brain__hint" data-brain-hint>The left side of the brain.</figcaption>
+    </figure>
+
+    <div class="brain__panel">
+      <fieldset class="brain__group">
+        <legend class="brain__legend">Light up a network</legend>
+        <div class="brain__chips">
+          {
+            cfg.networks.map((n) => (
+              <label class="chip">
+                <input type="radio" name="brain-network" value={n.id} checked={n.id === initial.id} />
+                <span class="chip__face">{n.name}</span>
+              </label>
+            ))
+          }
+        </div>
+      </fieldset>
+      <p class="brain__line" aria-live="polite" data-brain-line><strong>{initial.name} network.</strong> {initial.line}</p>
+      <noscript><p class="brain__note">Turning the brain and lighting other networks need JavaScript; the picture shows the default mode network.</p></noscript>
+
+      <div class="brain__extras" data-brain-extras hidden>
+        <fieldset class="brain__group">
+          <legend class="brain__legend">Show</legend>
+          <div class="brain__chips">
+            <label class="chip"><input type="radio" name="brain-half" value="both" checked /><span class="chip__face">Whole brain</span></label>
+            <label class="chip"><input type="radio" name="brain-half" value="L" /><span class="chip__face">Left half</span></label>
+            <label class="chip"><input type="radio" name="brain-half" value="R" /><span class="chip__face">Right half</span></label>
+          </div>
+          <p class="brain__note">A single half turns to show its inner surface, where much of the default mode network lies.</p>
+        </fieldset>
+
+        <label class="switch">
+          <input type="checkbox" role="switch" data-brain-layer />
+          <span class="switch__track" aria-hidden="true"></span>
+          <span class="switch__text">Show the regions that changed during the task in the 2025 study</span>
+        </label>
+        <div class="brain__key" data-brain-key hidden>
+          <ul class="brain__swatches">
+            <li><span class="swatch swatch--lit" aria-hidden="true"></span><span data-key-lit>{changedHere} in the {lower(initial.name)} network</span></li>
+            <li><span class="swatch swatch--other" aria-hidden="true"></span><span data-key-other>{data.changed.cortex - changedHere} in other networks</span></li>
+            <li><span class="swatch swatch--faded" aria-hidden="true"></span><span>No change found</span></li>
+          </ul>
+          <p>In the <a href={paper2025}>2025 study</a>, connectivity changed across the task in {data.changed.cortex} regions of the cortex. Most of them became more set apart from the rest of the brain when learning began, and again when people switched hands; most of the default mode regions changed back later on.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <details class="brain__about">
+    <summary>About this brain</summary>
+    <p>A new rendering of published data, not a figure from the papers.</p>
+    <p><strong>Surface.</strong> The Human Connectome Project’s group-average inflated cortex (S1200), which the 2025 study’s brain figures use, simplified to {data.mesh.vertices[0].toLocaleString('en')} points per half. Data were provided by the Human Connectome Project, WU-Minn Consortium (Principal Investigators: David Van Essen and Kamil Ugurbil; 1U54MH091657) funded by the 16 NIH Institutes and Centers that support the NIH Blueprint for Neuroscience Research; and by the McDonnell Center for Systems Neuroscience at Washington University. The simplified surface is shared under the <a href={hcpTerms}>WU-Minn HCP Open Access Data Use Terms</a>.</p>
+    <p><strong>Regions and networks.</strong> The Schaefer atlas’s 400 regions (<a href="https://doi.org/10.1093/cercor/bhx179">Schaefer et al., 2018</a>; MIT licence), each assigned by the atlas to one of the seven networks of <a href="https://doi.org/10.1152/jn.00338.2011">Yeo et al. (2011)</a>.</p>
+    <p><strong>Changed regions.</strong> The regions with a significant change across the task’s phases in the 2025 study (the main effect of task epoch in its Fig 5A), taken from the data published with its Fig 5E. The surface shows the {data.changed.cortex} in the cortex; the other {data.changed.total - data.changed.cortex}, both amygdalae and two regions of the cerebellum, lie below it. The key counts them by the seven networks; the paper’s Fig 5B sorts them into Yeo’s 17 smaller networks instead.</p>
+    <p><a href="/licenses/brain-data.txt">Licences and notices</a></p>
+  </details>
+</section>
+
+<script>
+  // Named imports keep only these parts of the JSON files in the page's script.
+  import { networks, palette, view } from '../data/brain-view.json';
+  import { changed, networks as counts } from '../data/brain/brain-data.json';
+  import type { Viewer } from '../scripts/brain-viewer';
+  import type { Half } from '../scripts/brain-model';
+
+  const PAPER = '#fbf8f3';
+  const root = document.querySelector<HTMLElement>('[data-brain]');
+  if (root) {
+    const stage = root.querySelector<HTMLElement>('[data-brain-stage]')!;
+    const status = root.querySelector<HTMLElement>('[data-brain-status]')!;
+    const hint = root.querySelector<HTMLElement>('[data-brain-hint]')!;
+    const line = root.querySelector<HTMLElement>('[data-brain-line]')!;
+    const extras = root.querySelector<HTMLElement>('[data-brain-extras]')!;
+    const key = root.querySelector<HTMLElement>('[data-brain-key]')!;
+    const keyLit = root.querySelector<HTMLElement>('[data-key-lit]')!;
+    const keyOther = root.querySelector<HTMLElement>('[data-key-other]')!;
+    const layerSwitch = root.querySelector<HTMLInputElement>('[data-brain-layer]')!;
+    const netInputs = [...root.querySelectorAll<HTMLInputElement>('input[name="brain-network"]')];
+    const ids = networks.map((n) => n.id);
+    const coarse = window.matchMedia('(pointer: coarse)').matches;
+    let viewer: Viewer | null = null;
+
+    const lower = (name: string) => name.charAt(0).toLowerCase() + name.slice(1);
+
+    const describe = (id: string) => {
+      const net = networks.find((n) => n.id === id)!;
+      const strong = document.createElement('strong');
+      strong.textContent = `${net.name} network.`;
+      line.replaceChildren(strong, ` ${net.line}`);
+      const here = counts[id as keyof typeof counts].changed;
+      keyLit.textContent = `${here === 0 ? 'None' : here} in the ${lower(net.name)} network`;
+      keyOther.textContent = `${changed.cortex - here} in other networks`;
+    };
+
+    const choose = (id: string) => {
+      describe(id);
+      viewer?.setLit(ids.indexOf(id) + 1);
+    };
+
+    root.addEventListener('change', (e) => {
+      const input = e.target;
+      if (!(input instanceof HTMLInputElement)) return;
+      if (input.name === 'brain-network') choose(input.value);
+      else if (input.name === 'brain-half') viewer?.setHalf(input.value as Half);
+      else if (input === layerSwitch) {
+        key.hidden = !input.checked;
+        viewer?.setLayer(input.checked);
+      }
+    });
+
+    // A tap on the brain picks that region's network, as if its button were pressed.
+    const onPick = (net: number) => {
+      const input = netInputs[net - 1];
+      if (!input || input.checked) return;
+      input.checked = true;
+      choose(input.value);
+    };
+
+    stage.addEventListener('keydown', (e) => {
+      if (!viewer) return;
+      const step = e.shiftKey ? 3 : 15;
+      const turns: Record<string, [number, number]> = {
+        ArrowLeft: [-step, 0],
+        ArrowRight: [step, 0],
+        ArrowUp: [0, -step],
+        ArrowDown: [0, step],
+      };
+      if (e.key === 'Home') {
+        e.preventDefault();
+        viewer.reset();
+      } else if (turns[e.key]) {
+        e.preventDefault();
+        viewer.turnBy(...turns[e.key]);
+      }
+    });
+
+    const live = (on: boolean) => {
+      stage.classList.toggle('is-live', on);
+      if (on) {
+        stage.tabIndex = 0;
+        stage.setAttribute('role', 'img');
+        stage.setAttribute(
+          'aria-label',
+          '3-D brain, lit as chosen with the network buttons. Use the arrow keys to turn it, and Home to go back.',
+        );
+        hint.textContent = coarse
+          ? 'Swipe sideways to turn the brain. Tap a region to light up its network.'
+          : 'Drag to turn the brain. Click a region to light up its network.';
+      } else {
+        stage.removeAttribute('tabindex');
+        stage.removeAttribute('role');
+        stage.removeAttribute('aria-label');
+      }
+    };
+
+    const fallback = (why: string) => {
+      status.hidden = true;
+      live(false);
+      extras.hidden = true;
+      hint.textContent = `${why} The picture shows the default mode network; the buttons still describe each network.`;
+    };
+
+    const start = async () => {
+      const canvas = document.createElement('canvas');
+      let gl: WebGLRenderingContext | null = null;
+      try {
+        const { CONTEXT } = await import('../scripts/brain-viewer');
+        gl = canvas.getContext('webgl', CONTEXT);
+      } catch {
+        // fall through
+      }
+      if (!gl) return fallback('This browser can’t show the 3-D view.');
+      const slow = window.setTimeout(() => (status.hidden = false), 600);
+      try {
+        const [{ createViewer, parseMesh }, buffer] = await Promise.all([
+          import('../scripts/brain-viewer'),
+          fetch(root.dataset.mesh!).then((r) => {
+            if (!r.ok) throw new Error(`mesh: HTTP ${r.status}`);
+            return r.arrayBuffer();
+          }),
+        ]);
+        const checked = netInputs.find((i) => i.checked)!;
+        viewer = createViewer({
+          mesh: parseMesh(buffer),
+          view,
+          palette,
+          paper: PAPER,
+          lit: ids.indexOf(checked.value) + 1,
+          canvas,
+          onPick,
+          onContext: (ok) => {
+            live(ok);
+            extras.hidden = !ok;
+          },
+        });
+        stage.append(viewer.canvas);
+        await viewer.ready;
+        window.clearTimeout(slow);
+        status.hidden = true;
+        extras.hidden = false;
+        live(true);
+        const half = root.querySelector<HTMLInputElement>('input[name="brain-half"]:checked');
+        if (half && half.value !== 'both') viewer.setHalf(half.value as Half);
+        if (layerSwitch.checked) {
+          key.hidden = false;
+          viewer.setLayer(true);
+        }
+      } catch (err) {
+        window.clearTimeout(slow);
+        viewer?.destroy();
+        viewer = null;
+        canvas.remove();
+        console.warn('3-D brain:', err);
+        fallback('The 3-D view could not load.');
+      }
+    };
+
+    if ('IntersectionObserver' in window) {
+      const io = new IntersectionObserver(
+        (entries) => {
+          if (entries.some((e) => e.isIntersecting)) {
+            io.disconnect();
+            start();
+          }
+        },
+        { rootMargin: '200px 0px' },
+      );
+      io.observe(stage);
+    } else {
+      start();
+    }
+  }
+</script>

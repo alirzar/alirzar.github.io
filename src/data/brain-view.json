@@ -1,0 +1,78 @@
+{
+  "_about": "Settings for the 3-D brain on Home. scripts/brain/make_brain.py reads this file to build the mesh and render the still image, and src/components/BrainViewer.astro reads it for the WebGL view, so the still and the first 3-D frame match. After changing networks, palette, view or mesh, rerun the script. The networks are the seven of Yeo et al. (2011), as the Schaefer 400 atlas's 7-network version assigns them (the version the 2026 study used); atlasNetwork is the network's name in that version's labels (e.g. 7Networks_LH_Default_PFC_1). Names and one-line descriptions are this site's.",
+  "networks": [
+    {
+      "id": "default",
+      "name": "Default mode",
+      "atlasNetwork": "Default",
+      "line": "Most active when the mind turns inward: remembering, imagining the future, thinking about other people."
+    },
+    {
+      "id": "visual",
+      "name": "Visual",
+      "atlasNetwork": "Vis",
+      "line": "At the back of the brain, it processes what you see, from edges and colours to shapes and motion."
+    },
+    {
+      "id": "somatomotor",
+      "name": "Somatomotor",
+      "atlasNetwork": "SomMot",
+      "line": "A band across the top of the brain that controls movement and senses touch; in this atlas it also includes areas for hearing."
+    },
+    {
+      "id": "dorsal-attention",
+      "name": "Dorsal attention",
+      "atlasNetwork": "DorsAttn",
+      "line": "Points attention at places and objects, and helps guide the eyes and hands toward them."
+    },
+    {
+      "id": "salience",
+      "name": "Salience / ventral attention",
+      "atlasNetwork": "SalVentAttn",
+      "line": "Flags what is surprising or important, and helps switch attention to it."
+    },
+    {
+      "id": "limbic",
+      "name": "Limbic",
+      "atlasNetwork": "Limbic",
+      "line": "On the underside of the frontal lobes and at the tips of the temporal lobes, in areas linked to reward and emotion."
+    },
+    {
+      "id": "control",
+      "name": "Control",
+      "atlasNetwork": "Cont",
+      "line": "Keeps goals and rules in mind, and adjusts behaviour when a task changes."
+    }
+  ],
+  "initialNetwork": "default",
+  "palette": {
+    "cortex": "#d8d2c8",
+    "medialWall": "#c4bdb2",
+    "lit": "#eb5868",
+    "changedOther": "#8a8378",
+    "fade": 0.62
+  },
+  "view": {
+    "aspect": 1,
+    "fov": 22,
+    "margin": 1.04,
+    "yaw": -12,
+    "pitch": 14,
+    "light": [-0.35, 0.55, 0.76],
+    "ambient": 0.5,
+    "diffuse": 0.56,
+    "specular": 0.07,
+    "shininess": 28,
+    "sulcDepth": 0.3,
+    "fadeLighting": 0.55
+  },
+  "mesh": {
+    "targetVertices": 10000,
+    "midlineGap": 3
+  },
+  "still": {
+    "width": 840,
+    "height": 840,
+    "supersample": 3
+  }
+}

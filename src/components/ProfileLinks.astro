@@ -1,0 +1,21 @@
+---
+import { PROFILES } from '../data/site';
+
+interface Props {
+  class?: string;
+}
+const { class: className } = Astro.props;
+---
+
+<ul class:list={['profile-links', className]} role="list" aria-label="Find Ali online">
+  {
+    PROFILES.map((p) => (
+      <li>
+        <a class="profile-link" href={p.href} rel="me">
+          {p.label}
+          <span class="profile-link__arrow" aria-hidden="true">↗</span>
+        </a>
+      </li>
+    ))
+  }
+</ul>

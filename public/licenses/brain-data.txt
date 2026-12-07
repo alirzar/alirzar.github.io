@@ -1,0 +1,74 @@
+Notices for the 3-D brain on the home page of alirzar.github.io
+
+The brain is a new rendering made for this site from published data. Its mesh
+(served as cortex.*.bin) and still image are built by scripts/brain/make_brain.py
+in the site's repository from files in github.com/alirzar/motortransfer-figs
+(commit 02a181bf853c49d3f40f723006382a896c6a55fd), the code and data behind the
+figures of Rezaei et al. (2025), PLOS Biology 23(8): e3003268.
+
+
+1. Cortical surface: Human Connectome Project
+
+The surface is a simplified copy of the HCP S1200 group-average inflated cortex
+(S1200.L/R.inflated_MSMAll.32k_fs_LR.surf.gii), with shading from the matching
+sulcal depth map (S1200.sulc_MSMAll.32k_fs_LR.dscalar.nii).
+
+Data were provided [in part] by the Human Connectome Project, WU-Minn Consortium
+(Principal Investigators: David Van Essen and Kamil Ugurbil; 1U54MH091657) funded
+by the 16 NIH Institutes and Centers that support the NIH Blueprint for
+Neuroscience Research; and by the McDonnell Center for Systems Neuroscience at
+Washington University.
+
+These are data derived from WU-Minn HCP Open Access data, redistributed under the
+WU-Minn HCP Consortium Open Access Data Use Terms:
+https://www.humanconnectome.org/study/hcp-young-adult/document/wu-minn-hcp-consortium-open-access-data-use-terms
+
+
+2. Regions and networks: Schaefer 400-region atlas
+
+Region labels come from Schaefer2018_400Parcels_17Networks_order, the version
+used by Rezaei et al. (2025), and each region's network from
+Schaefer2018_400Parcels_7Networks_order, which labels the same 400 regions with
+the seven networks of Yeo et al. (2011). Both files are from the CBIG repository
+(github.com/ThomasYeoLab/CBIG, commit 09ade4d152767594edb059bb20a7c47867ef2f4a).
+
+Schaefer A, Kong R, Gordon EM, Laumann TO, Zuo XN, Holmes AJ, Eickhoff SB,
+Yeo BTT (2018). Local-global parcellation of the human cerebral cortex from
+intrinsic functional connectivity MRI. Cerebral Cortex 28(9): 3095-3114.
+https://doi.org/10.1093/cercor/bhx179
+
+Yeo BTT, Krienen FM, Sepulcre J, Sabuncu MR, Lashkari D, Hollinshead M,
+Roffman JL, Smoller JW, Zollei L, Polimeni JR, Fischl B, Liu H, Buckner RL
+(2011). The organization of the human cerebral cortex estimated by intrinsic
+functional connectivity. Journal of Neurophysiology 106(3): 1125-1165.
+https://doi.org/10.1152/jn.00338.2011
+
+The atlas's licence:
+
+Copyright (c) 2016 Computational Brain Imaging Group (CBIG)
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of
+this software and associated documentation files (the "Software"), to deal in
+the Software without restriction, including without limitation the rights to
+use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software is furnished to do so,
+subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS
+FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
+COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN
+AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
+WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+
+3. Regions that changed during the task
+
+The layer of changed regions marks the 47 cortical regions with a significant
+main effect of task epoch in Rezaei et al. (2025), Fig 5A, taken from the data
+published with Fig 5E (data/5E_data.xlsx: the union of the early-vs-baseline and
+late-vs-early contrasts, which gives the paper's 51 regions: 47 cortical, 2
+subcortical and 2 cerebellar). The article is published under CC BY 4.0.
