@@ -1,5 +1,5 @@
 ---
-order: 2
+order: 1
 title: The retrieval of previously learned motor memories is facilitated by the reinstatement of default mode network manifold structures
 authors:
   - Ali Rezaei
@@ -21,6 +21,7 @@ codeUrl: https://github.com/alirzar/motorsaving
 figure:
   label: Fig 4, DMN-centric row
   image: ./fig4-dmn-row.png
+  printWidth: 6.4
   narrowImage: ./fig4-dmn-row-narrow.png
   alt: >-
     Four views of the cortical surface, labelled L and R, in a frame titled DMN-centric,

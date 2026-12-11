@@ -24,17 +24,21 @@ const hcpTerms =
 
   <div class="brain__body">
     <figure class="brain__figure">
-      <div class="brain__stage" style={`aspect-ratio: ${cfg.view.aspect}`} data-brain-stage>
-        <img
-          class="brain__still"
-          src={stillUrl}
-          width={cfg.still.width}
-          height={cfg.still.height}
-          alt="A brain seen from the left, slightly from behind and above. The default mode network is in red: patches at the front of the brain, along the side of the temporal lobe and at the back of the parietal lobe."
-          decoding="async"
-          data-brain-still
-        />
-        <p class="brain__status" data-brain-status hidden>Loading the 3-D brain…</p>
+      <div class="brain__frame">
+        <div class="brain__stage" style={`aspect-ratio: ${cfg.view.aspect}`} data-brain-stage>
+          <img
+            class="brain__still"
+            src={stillUrl}
+            width={cfg.still.width}
+            height={cfg.still.height}
+            alt="A brain seen from the left, slightly from behind and above. The default mode network is in red: patches at the front of the brain, along the side of the temporal lobe and at the back of the parietal lobe."
+            decoding="async"
+            data-brain-still
+          />
+          <p class="brain__status" data-brain-status hidden>Loading the 3-D brain…</p>
+        </div>
+        <!-- Over the brain's corner while it tours, so showing or hiding it moves nothing. -->
+        <button class="brain__stop" type="button" data-brain-stop hidden>Stop the tour</button>
       </div>
       <figcaption class="brain__hint" data-brain-hint>The left side of the brain.</figcaption>
     </figure>
@@ -99,7 +103,7 @@ const hcpTerms =
   import { networks, palette, view } from '../data/brain-view.json';
   import { changed, networks as counts } from '../data/brain/brain-data.json';
   import type { Viewer } from '../scripts/brain-viewer';
-  import type { Half } from '../scripts/brain-model';
+  import { tourNetwork, tourTurn, type Half } from '../scripts/brain-model';
 
   const PAPER = '#fbf8f3';
   const root = document.querySelector<HTMLElement>('[data-brain]');
@@ -113,6 +117,7 @@ const hcpTerms =
     const keyLit = root.querySelector<HTMLElement>('[data-key-lit]')!;
     const keyOther = root.querySelector<HTMLElement>('[data-key-other]')!;
     const layerSwitch = root.querySelector<HTMLInputElement>('[data-brain-layer]')!;
+    const stopButton = root.querySelector<HTMLButtonElement>('[data-brain-stop]')!;
     const netInputs = [...root.querySelectorAll<HTMLInputElement>('input[name="brain-network"]')];
     const ids = networks.map((n) => n.id);
     const coarse = window.matchMedia('(pointer: coarse)').matches;
@@ -191,6 +196,89 @@ const hcpTerms =
       }
     };
 
+    // Whenever most of the 3-D brain is on screen, it turns slowly on itself while each
+    // network lights in turn (1.5 seconds each, one full turn per round of the seven),
+    // round and round; it pauses while the brain is off screen. Anything the visitor does
+    // on the brain or its controls (a click, a drag, a key, moving the keyboard focus
+    // there, or the Stop button) stops it for good, where it is. Skipped when the system
+    // asks for less motion; screen readers aren't told each step.
+    const TOUR_STEP_MS = 1500;
+    const tour = () => {
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      const v = viewer;
+      if (!v) return;
+      const first = netInputs.find((i) => i.checked)!.value;
+      const lap = TOUR_STEP_MS * ids.length;
+      const triggers = ['pointerdown', 'keydown', 'focusin'];
+      let raf = 0;
+      let start = 0; // when the tour began, moved on by any pause
+      let last = 0; // the previous frame
+      let running = false;
+      let stopped = false;
+      let shown = 0; // steps shown so far
+      let turned = 0; // degrees turned in the current lap
+      let laps = 0;
+
+      const frame = (now: number) => {
+        if (!start) start = now;
+        else if (now - last > 250) start += now - last - 16; // after a pause, carry on from there
+        last = now;
+        const elapsed = now - start;
+        const angle = tourTurn(elapsed, lap, TOUR_STEP_MS) - laps * 360;
+        v.turnBy(angle - turned, 0);
+        turned = angle;
+        if (turned >= 360) {
+          // A full turn is the same view; count it off so the angle stays small.
+          v.turnBy(-360, 0);
+          turned -= 360;
+          laps += 1;
+        }
+        const due = Math.floor(elapsed / TOUR_STEP_MS);
+        while (shown < due) {
+          shown += 1;
+          const id = tourNetwork(ids, first, shown);
+          netInputs.find((i) => i.value === id)!.checked = true;
+          choose(id);
+        }
+        raf = requestAnimationFrame(frame);
+      };
+      const run = () => {
+        if (running || stopped) return;
+        running = true;
+        line.setAttribute('aria-live', 'off');
+        stopButton.hidden = false;
+        raf = requestAnimationFrame(frame);
+      };
+      const pause = () => {
+        running = false;
+        cancelAnimationFrame(raf);
+      };
+      const stop = () => {
+        if (stopped) return;
+        stopped = true;
+        pause();
+        io.disconnect();
+        for (const type of triggers) root.removeEventListener(type, stop, true);
+        // Past half a turn, the first view is nearer the other way round.
+        if (turned > 180) v.turnBy(-360, 0);
+        line.setAttribute('aria-live', 'polite');
+        const hadFocus = document.activeElement === stopButton;
+        stopButton.hidden = true;
+        if (hadFocus) stage.focus();
+      };
+
+      const io = new IntersectionObserver(
+        (entries) => {
+          const e = entries[entries.length - 1];
+          if (e.intersectionRatio >= 0.6) run();
+          else if (!e.isIntersecting) pause();
+        },
+        { threshold: [0, 0.6] },
+      );
+      io.observe(stage);
+      for (const type of triggers) root.addEventListener(type, stop, true);
+    };
+
     const fallback = (why: string) => {
       status.hidden = true;
       live(false);
@@ -243,6 +331,7 @@ const hcpTerms =
           key.hidden = false;
           viewer.setLayer(true);
         }
+        tour();
       } catch (err) {
         window.clearTimeout(slow);
         viewer?.destroy();

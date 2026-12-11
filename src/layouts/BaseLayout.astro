@@ -37,6 +37,17 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
     <meta name="generator" content={Astro.generator} />
     <Font cssVariable="--font-serif" preload={[{ style: 'normal' }]} />
     <Font cssVariable="--font-sans" preload={[{ style: 'normal' }]} />
+    <!-- Moving between pages: the page crossfades and the red tab underline glides to the
+         new tab (styles in global.css). The opt-in sits here, in the head, so the new page
+         has it from its very first style pass; browsers without cross-document view
+         transitions just change page. -->
+    <style is:inline>
+      @media (prefers-reduced-motion: no-preference) {
+        @view-transition {
+          navigation: auto;
+        }
+      }
+    </style>
   </head>
   <body>
     <a class="skip-link" href="#content">Skip to content</a>

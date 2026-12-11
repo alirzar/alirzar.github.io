@@ -1,5 +1,5 @@
 ---
-order: 1
+order: 2
 title: Transfer of motor learning is associated with patterns of activity in the default mode network
 authors:
   - Ali Rezaei
@@ -20,6 +20,7 @@ codeUrl: https://github.com/alirzar/motortransfer-figs
 figure:
   label: Fig 6A–B
   image: ./fig6-ab.png
+  printWidth: 9.0
   alt: >-
     Panel A: grey brain surfaces, subcortical structures and a cerebellar flatmap, with
     scattered regions in frontal and temporal cortex, both amygdalae and the right

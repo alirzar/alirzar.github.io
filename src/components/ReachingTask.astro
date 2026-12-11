@@ -1,5 +1,6 @@
 ---
-// "Try the task": a short browser version of the reaching task from both papers.
+// "Try the task": a short browser version of the reaching task from the 2025 and 2026 papers.
+// Its heading is in src/pages/publications.astro, whose section opens and closes.
 // Logic lives in src/scripts/reaching-task.ts; the studies' curves in
 // src/data/reaching-study-curves.json (made by scripts/task/extract_study_curves.py).
 import curves from '../data/reaching-study-curves.json';
@@ -29,11 +30,10 @@ const dataLinks = {
 };
 ---
 
-<section class="task" id="try-the-task" aria-labelledby="task-title" data-task>
+<div class="task" data-task>
   <div class="task__intro">
-    <h2 id="task-title">Try the task</h2>
     <p>
-      Both studies used a version of the same reaching task. Here is a short one: bring the cursor into the circle in the
+      My 2025 and 2026 studies used a version of the same reaching task. Here is a short one: bring the cursor into the circle in the
       middle and hold still until a target appears, then slice through the target in one quick move. After eight
       practice reaches, the screen changes how your movements map onto the cursor.
     </p>
@@ -100,7 +100,7 @@ const dataLinks = {
     A simplified version: the studies used a touchpad (2025) or a force sensor (2026) in an MRI scanner, hundreds of
     reaches, and a washout block before day 2. Your results stay in this browser and are saved only if you ask.
   </p>
-</section>
+</div>
 
 <script>
   import {

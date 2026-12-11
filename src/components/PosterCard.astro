@@ -1,0 +1,51 @@
+---
+// A poster on Publications: its finding in a sentence or two, and the poster as an
+// image that opens full size (scripts/posters/make_posters.py). The page shows a
+// smaller copy that Astro makes at build time.
+import { Image } from 'astro:assets';
+import { render, type CollectionEntry } from 'astro:content';
+import { SITE } from '../data/site';
+
+interface Props {
+  entry: CollectionEntry<'posters'>;
+}
+
+const { entry } = Astro.props;
+const { Content } = await render(entry);
+const d = entry.data;
+const id = entry.id.replace(/\/index$/, '');
+const years = [...new Set(d.meetings.map((m) => m.year))].join(', ');
+---
+
+<article class="poster" aria-labelledby={`${id}-poster`}>
+  <a class="poster__image plate" href={d.image.src}>
+    <span class="visually-hidden">Open the poster at full size: </span>
+    <Image
+      src={d.image}
+      alt={d.alt}
+      widths={[480, 720, 960, 1440]}
+      sizes="(min-width: 64rem) 30rem, calc(100vw - 2.5rem)"
+      loading="lazy"
+      decoding="async"
+    />
+  </a>
+  <div class="poster__text">
+    <p class="pub__meta"><span class="pub__year">{years}</span><span>Poster</span></p>
+    <h3 class="poster__title" id={`${id}-poster`}>{d.title}</h3>
+    <p class="pub__citation">
+      {
+        d.authors.map((a, i) => (
+          <>
+            {a === SITE.name ? <strong>{a}</strong> : a}
+            {i < d.authors.length - 2 ? ', ' : i === d.authors.length - 2 ? ' & ' : ''}
+          </>
+        ))
+      }. {d.meetings.map((m) => `${m.name}, ${m.year}`).join('; ')}.
+    </p>
+    <div class="pub__summary"><Content /></div>
+    <p class="pub__links">
+      <a class="button" href={d.image.src}>Open the poster</a>
+      {d.paperDoi && <a class="button button--quiet" href={`https://doi.org/${d.paperDoi}`}>Read the paper</a>}
+    </p>
+  </div>
+</article>

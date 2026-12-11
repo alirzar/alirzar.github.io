@@ -24,7 +24,7 @@ Check `npm run build` followed by `npm run preview` before publishing.
 |---|---|
 | Home intro, portrait check | `src/pages/index.astro` |
 | The 3-D brain on Home | `src/components/BrainViewer.astro`; WebGL in `src/scripts/brain-viewer.ts`, maths in `src/scripts/brain-model.ts` |
-| Publications page | `src/pages/publications.astro`, entries in `src/content/publications/` |
+| Publications page | `src/pages/publications.astro`; papers in `src/content/publications/` (slideshow: `src/components/PaperSlides.astro`), posters in `src/content/posters/`, talks in `src/content/talks/` |
 | The reaching task on Publications | `src/components/ReachingTask.astro`, logic in `src/scripts/reaching-task.ts` |
 | Projects page and the scmaps explorer | `src/pages/projects.astro`, `src/components/RegionExplorer.astro` |
 | Profile links (GitHub, Google Scholar), tab names | `src/data/site.ts` |
@@ -43,7 +43,11 @@ The current file is an 800 × 1000 px copy (97 KB) of the full-size photo, which
 
 ## Publications
 
-Each paper is a folder in `src/content/publications/` holding an `index.md` and its figure. The page lists entries by `order` (1 first) and ends with the Google Scholar link.
+The page has four sections, in this order: **Papers** (a slideshow), **Posters**, **Talk** and **Try the task** (the reaching task, below). Each opens and closes from its heading: Papers starts open and the others closed, and an address that points into a closed section, such as `/publications/#try-the-task`, opens it. Without JavaScript every section is open. The script that does this sits at the end of `src/pages/publications.astro`, which also holds the task's heading. The site hosts no paper PDFs: "Read the paper" goes to the journal or preprint server.
+
+### Papers (the slideshow)
+
+Each paper is a folder in `src/content/publications/` holding an `index.md` and its figure. The slideshow (`src/components/PaperSlides.astro`, logic in `src/scripts/slides.ts`) shows them by `order`: Ali's first-author papers first, newest first, then the others, newest first.
 
 ```
 src/content/publications/2025-motor-transfer/
@@ -53,31 +57,64 @@ src/content/publications/2025-motor-transfer/
 
 The fields in `index.md` are checked at build time against `src/content.config.ts`, so a missing or misspelled field stops the build with a message.
 
+- **How it behaves:** one paper at a time, with a row of buttons naming every paper (first author, year, journal), previous and next, a count, sideways swipes on touch screens and a fade between papers. It never moves on its own. The box takes the height of the paper on show. Papers not on show aren't rendered, so their figures load when their paper is shown (the neighbours' are fetched in advance). Without JavaScript the papers simply follow one another.
+- **Addresses:** each paper keeps `/publications/#<folder>-title`, so the 3-D brain's link to the 2025 paper opens that paper. Moving through the slideshow updates the address, so a paper can be shared.
+- **Figure sizes:** each figure is shown at 1.125 times the width it's printed at in its paper (`figure.printWidth`, in cm), so a full-width figure of about 17.8 cm fills its 50rem column and a single panel stays as small as it is in print. Small figures sit centred beside the text on wide screens. Tall figures are narrowed to fit the screen's height, and phones show every figure at full width. The 1.125 is in `src/styles/global.css`; raising it enlarges only the figures narrower than their column (the two cut panels and Mohseni et al.'s), since full-width figures already fill the 50rem column.
+- **Hover:** with a mouse, a paper's button rises a little and draws a red line along its foot (keyboard focus does the same), and over a figure a magnifying lens follows the pointer, showing that spot 2.5 times larger from the figure's own file, never past its pixels (`src/scripts/loupe.ts`). Touch screens get neither: they have no hover, and phones show figures at full width.
+- **Keyboard:** the paper buttons are tabs: Tab reaches the selected one, the arrow keys, Home and End move between papers, and the papers not on show are skipped.
+- **Long author lists** (over ten) show the authors up to Ali, then "…" and the last author.
+- **Preprints** (`preprint: true`) are marked "Preprint" and "preprint, not peer reviewed" in the citation, and their button says "Read the preprint".
+
 ### Add a paper
 
-To have Claude Code do it, give it the paper's link (and figure files if they are not on the journal's site) and say something like:
+To have Claude Code do it, give it the paper's link and, for journals other than PLOS, the paper's PDF, and say something like:
 
-> Add this paper to my Publications page, following the README. Read the results and figure legends, recommend one figure or panel a newcomer can follow, and show me the preview.
+> Add this paper to my Publications page, following the README. Read the results and figure legends, recommend one figure a newcomer can follow, and show me the preview.
 
 The steps, by hand or by Claude:
 
-1. Copy an existing folder, rename it `<year>-<short-name>`, and edit `index.md`: `order`, `title`, `authors`, `year`, `journal`, `volume`, `issue`, `articleNumber`, `doi`, `paperUrl`, `codeUrl`.
-2. Write the body: two or three plain-language sentences for a curious non-specialist. Describe results as the paper does; "was associated with" is not "caused".
-3. Choose one figure or panel that shows the main finding and stays readable at phone width. Keep its labels, legend, units and colours.
-4. Cut it from the published figure with `scripts/figures/make_figures.py`: add a recipe naming the DOI, the figure number and the pixel boxes to keep, then run `uv run scripts/figures/make_figures.py <folder-name>`. The script downloads the journal's full-resolution PNG and writes a lossless crop into the folder; it never resamples or recolours. If you already have the image, put a PNG in the folder instead.
-5. Fill in `figure`: `label` (the paper's numbering, e.g. `Fig 6A–B`), `image`, `alt` (what the image shows, for someone who can't see it), `caption` (one to three sentences), `adaptation` (what was cropped or moved), `credit`, `licence` and `sourceUrl` (the complete figure on the journal's site). For PLOS figures `sourceUrl` is `https://journals.plos.org/plosbiology/article/figure?id=<doi>.g00N`.
-6. Optional: if the panel is wide and its text gets small on a phone, add a second output to the recipe that stacks its parts, and set `narrowImage`. Phones (below 40rem) get that version; see the 2026 paper for an example.
-7. Run `npm run build` and look at the page at desktop and phone widths.
+1. Copy an existing folder, rename it `<year>-<short-name>`, and edit `index.md`: `order` (renumber the others to keep the order above), `title`, `authors`, `year`, `journal` (and `journalShort` if long), `volume`, `issue`, `articleNumber`, `doi`, `paperUrl` (the journal's page, `https://doi.org/<doi>`), and `codeUrl` only if a repository holds this paper's own code. Set `preprint: true` for a preprint, and `label` if the first author's surname is more than one word.
+2. Write the body: two or three plain-language sentences for a curious non-specialist. Describe results as the paper does; "was associated with" is not "caused". Take numbers such as participant counts from the paper. A preprint's summary ends by saying it hasn't been peer reviewed.
+3. Choose one figure that shows the main finding and stays readable at phone width. Keep its labels, legend, units and colours.
+4. Check the licence (Crossref lists it, with the date it takes effect). Under a no-derivatives licence (CC BY-ND, CC BY-NC-ND) use the whole figure: no cutting.
+5. Add a recipe to `scripts/figures/make_figures.py` and run `uv run scripts/figures/make_figures.py <folder-name>`:
+   - **PLOS:** the DOI, the figure number and the pixel boxes to keep, and under `printed` the paper's PDF in `originals/papers/` (file name, sha256 and page), from which the script measures the figure's printed width. The script downloads the journal's full-resolution PNG and writes a lossless crop into the folder; it never resamples or recolours.
+   - **Other journals** (whose sites refuse scripted downloads): save the journal's PDF of the paper as `originals/papers/<first-author>-<year>-<journal>.pdf` (git ignores `originals/`, so it is never published), and give the recipe its file name, sha256 and the page that holds the figure. The script takes that figure out of the PDF and writes its bytes unchanged, PNG as PNG and JPEG as JPEG.
+6. Fill in `figure`: `label` (the paper's numbering, e.g. `Fig 6A–B` or `Fig. 2`), `image`, `printWidth` (the printed width in cm that the script reports), `whole: true` for a whole figure, `alt` (what the image shows, for someone who can't see it), `caption` (one to three sentences), `adaptation` (what was cropped or moved; "The complete figure, unchanged." for a whole one), `credit`, `licence` and `sourceUrl` (the complete figure on the journal's site; for a whole figure, the paper). For PLOS figures `sourceUrl` is `https://journals.plos.org/plosbiology/article/figure?id=<doi>.g00N`.
+7. Optional: if a cut panel is wide and its text gets small on a phone, add a second output to the recipe that stacks its parts, and set `narrowImage`. Phones (below 40rem) get that version; see the 2026 paper for an example.
+8. Run `npm test` and `npm run build`, and look at the page at desktop and phone widths.
 
 ### Replace a panel
 
 Edit the boxes in that paper's recipe in `scripts/figures/make_figures.py`, run the script for that folder, and update `label`, `alt`, `caption`, `adaptation` and `sourceUrl` in `index.md`. To use a different file name, change `image` too and delete the old PNG.
 
-The two current panels keep the published pixels exactly, including two typos printed in the figures: "Corrlation" in Fig 6B of the 2025 paper and "-.025" (for −0.25) on the y-axis of Fig 4 in the 2026 paper.
+The two cut panels keep the published pixels exactly, including two typos printed in the figures: "Corrlation" in Fig 6B of the 2025 paper and "-.025" (for −0.25) on the y-axis of Fig 4 in the 2026 paper. The four whole figures are the journals' own image files, byte for byte.
+
+### Posters
+
+Each poster is a folder in `src/content/posters/` with an `index.md` (title, authors, the meetings it was shown at, alt text, the paper it became, and a one- or two-sentence description as the body) and `poster.webp`. The page shows a smaller copy that Astro makes at build time; clicking it, or "Open the poster", opens the full image.
+
+`scripts/posters/make_posters.py` makes `poster.webp` from the print PDF, which stays in `originals/posters/` (100 to 300 MB, too big for GitHub; git ignores the folder) and is checked by sha256. Each recipe sets the width (wide enough that the smallest text reads at full size; the script prints the smallest text's size in pixels) and anything to cover: it is painted over in the box's own colour before rendering, and the script stops if covered text is still there or a cover doesn't come out as one flat colour. The CAN 2026 poster's "Email: …" line is covered this way, and so are two things on the 2024 poster: a Where's Waldo cartoon (someone else's character) and a QR code that now opens a deactivated QR.io page.
+
+```sh
+uv run scripts/posters/make_posters.py
+```
+
+The 2024 poster was shown at the Society for Neuroscience meeting and again at The Brain and Integrative Vision Conference 2025 (the same file), so it has one folder listing both meetings.
+
+### Talk
+
+Each talk is a folder in `src/content/talks/` with an `index.md` (title, meeting, place, date, a short summary as the body, and up to three illustrations) and the illustrations' images. The deck and the speaker notes are not on the site, and neither is anything only the talk shows: each illustration must match a figure in a published paper, credited with its licence, and the summary sticks to what that paper reports.
+
+`scripts/talks/extract_talk_figures.py` copies the chosen pictures out of the deck in `originals/presentations/` (checked by sha256), unchanged, by slide number and picture checksum. Like the posters, the page shows smaller copies and links to the full images.
+
+```sh
+uv run scripts/talks/extract_talk_figures.py
+```
 
 ## The reaching task
 
-"Try the task", at the top of Publications, is a short browser version of the reaching task both papers used. There are 8 practice reaches, then 40 with the cursor rotated 45° clockwise. After that a visitor can do 16 more with the other hand (the 2025 paper's transfer) and, on a later visit, relearn the rotation (the 2026 paper's savings).
+"Try the task", at the end of Publications, is a short browser version of the reaching task the 2025 and 2026 papers used. There are 8 practice reaches, then 40 with the cursor rotated 45° clockwise. After that a visitor can do 16 more with the other hand (the 2025 paper's transfer) and, on a later visit, relearn the rotation (the 2026 paper's savings).
 
 - **Trials follow the 2025 paper's methods:**
   - hold 0.5 s in the start circle;
@@ -123,6 +160,7 @@ Below the intro on Home, visitors can turn a 3-D model of the cortex. One networ
   It renders the still with the same camera, colours and lighting as the WebGL view, so the swap from still to 3-D doesn't show. The binary format is described at the top of the script. nibabel is pinned to 5.2.1, the version in the paper's environment; newer versions refuse the atlas file's header.
 - **Loading:** the page ships only the still image and the text. When the section comes near the screen, the script checks for WebGL, then fetches the mesh and the viewer code (`brain-viewer.ts`). Without WebGL, nothing more is fetched: the still stays and the network buttons still show their descriptions. The view draws only when something changes, and reduced-motion settings turn off its animations.
 - **Input:** drag (or swipe sideways on a phone; vertical swipes scroll the page) to turn the brain, and click or tap a region to light its network. With the keyboard, the network buttons do the same, and the focused brain turns with the arrow keys (Home resets the view).
+- **Tour:** whenever most of the 3-D brain is on screen, it turns slowly on itself (speeding up gently at first) while each network lights for 1.5 seconds, in the buttons' order, one full turn per round of the seven, round and round. It pauses while the brain is off screen. A click, drag or key on the brain or its controls, moving the keyboard focus there, or the Stop the tour button under the brain stops it for good, where it is. Screen readers aren't told each step, and visitors whose system asks for less motion don't get it. The order and the turning come from `tourNetwork` and `tourTurn` in `brain-model.ts`.
 - **Licences:** the surface is HCP data. The page carries the HCP acknowledgement and shares the simplified surface under the WU-Minn HCP Open Access Data Use Terms. Both atlas files are MIT-licensed (CBIG). `public/licenses/brain-data.txt` holds the notices and citations; keep it if the data change.
 - **Tests:** `npm test` runs `tests/brain.test.ts`. It checks:
   - the mesh format and the shipped file;
@@ -152,12 +190,16 @@ The script checks that every ROI name exists in scmaps and that every image come
 - One accent, `#EB5868` (RGB 235, 88, 104), sampled from Fig 4 of the 2026 paper: the outline of the DMN-centric panel. It reaches only 3.2:1 contrast on the page, so it marks tabs, link underlines, focus rings and the selected region, and is never used for text.
 - Headings in Newsreader, body in Source Sans 3. Both are open-source fonts fetched from Fontsource at build time and served from the site. Body text is 16 px on phones and 17 px on desktops; the sizes are the `--step` tokens at the top of `global.css`.
 - Laid out for widescreen (16:9) desktops. From 72rem (1152 px) the page is up to 80rem (1280 px) wide and blocks sit side by side, sized so each interactive one fits a screen's height:
-  - Home: the brain section's text and controls on the left, the brain on the right;
+  - Home: the brain section's text and controls on the left, the brain on the right at 85% of its column (beyond phone width it is 85% of its column everywhere);
   - Publications: a larger reaching task, and from 84rem (1344 px) each paper's text beside its figure (a 50rem column, so figures stay about 760 px wide);
   - Projects: the map as large as fits the screen, beside the region list.
 
   Text blocks keep to a 40rem measure. Below 72rem the earlier layouts apply, and phones get single columns.
 - Scientific figures sit on white plates and keep their own colours. On phones they run edge to edge.
+- Motion, all of it skipped when the visitor's system asks for less:
+  - The logo draws itself on the first page of a visit, outline first, then the folds, then the red wash (the inline script in `SiteHeader.astro`; a visit is a browser tab's session).
+  - Moving between pages, the page crossfades and the red underline under the tabs glides to the new tab: a cross-document view transition, opted into in `BaseLayout.astro`'s head so the new page has it from its first style pass. Browsers without it just change page.
+  - Buttons and links that open something rise a little under the mouse or keyboard focus and draw a red line: the paper buttons and the Home signposts.
 
 ## Publish
 

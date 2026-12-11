@@ -16,27 +16,39 @@ const id = entry.id.replace(/\/index$/, '');
 const venue = [d.volume && (d.issue ? `${d.volume}(${d.issue})` : d.volume), d.articleNumber]
   .filter(Boolean)
   .join(': ');
+
+// Long author lists keep the authors up to Ali, then the last author.
+const LONG = 10;
+const me = d.authors.indexOf(SITE.name);
+const shown =
+  d.authors.length > LONG
+    ? [...d.authors.slice(0, Math.max(3, me + 1)), '…', d.authors[d.authors.length - 1]]
+    : d.authors;
+
+// The figure's printed width and shape size it on the page (see the slideshow's CSS).
+const figureSize = `--print-w: ${fig.printWidth}; --fig-aspect: ${(fig.image.width / fig.image.height).toFixed(4)}`;
 ---
 
-<article class="pub" aria-labelledby={`${id}-title`}>
+<article class="pub" aria-labelledby={`${id}-title`} style={figureSize}>
   <p class="pub__meta">
     <span class="pub__year">{d.year}</span>
     <span class="pub__journal">{d.journal}</span>
+    {d.preprint && <span class="pub__status">Preprint</span>}
   </p>
 
   <div class="pub__body">
-    <h2 class="pub__title" id={`${id}-title`}>{d.title}</h2>
+    <h3 class="pub__title" id={`${id}-title`}>{d.title}</h3>
 
     <p class="pub__citation">
       {
-        d.authors.map((a, i) => (
+        shown.map((a, i) => (
           <>
             {a === SITE.name ? <strong>{a}</strong> : a}
-            {i < d.authors.length - 2 ? ', ' : i === d.authors.length - 2 ? ' & ' : ''}
+            {i < shown.length - 2 ? ', ' : i === shown.length - 2 ? ' & ' : ''}
           </>
         ))
       }
-      {' '}({d.year}). <i>{d.journal}</i>{venue && ` ${venue}`}.{' '}
+      {' '}({d.year}). <i>{d.journal}</i>{d.preprint ? ' preprint, not peer reviewed' : venue && ` ${venue}`}.{' '}
       <a class="pub__doi" href={`https://doi.org/${d.doi}`}>doi:{d.doi}</a>
     </p>
 
@@ -44,7 +56,10 @@ const venue = [d.volume && (d.issue ? `${d.volume}(${d.issue})` : d.volume), d.a
       <Content />
     </div>
 
-    <figure class="pub__figure" aria-labelledby={`${id}-figlabel`}>
+    <figure
+      class:list={['pub__figure', fig.narrowImage && 'pub__figure--stacked']}
+      aria-labelledby={`${id}-figlabel`}
+    >
       <div class="plate">
         <picture>
           {
@@ -73,16 +88,16 @@ const venue = [d.volume && (d.issue ? `${d.volume}(${d.issue})` : d.volume), d.a
         </p>
         <p class="pub__credit">
           {fig.adaptation}{' '}Figure from {fig.credit},{' '}<a href={fig.licence.url}>{fig.licence.name}</a>.{' '}
-          <a href={fig.sourceUrl}>See the complete figure</a>{' · '}<a href={fig.image.src}
-            >Open this image at full size</a
+          <a href={fig.sourceUrl}>{fig.whole ? 'See it in the paper' : 'See the complete figure'}</a>{' · '}<a
+            href={fig.image.src}>Open this image at full size</a
           >
         </p>
       </figcaption>
     </figure>
 
     <p class="pub__links">
-      <a class="button" href={d.paperUrl}>Read the paper</a>
-      <a class="button" href={d.codeUrl}>View the code</a>
+      <a class="button" href={d.paperUrl}>{d.preprint ? 'Read the preprint' : 'Read the paper'}</a>
+      {d.codeUrl && <a class="button" href={d.codeUrl}>View the code</a>}
     </p>
   </div>
 </article>

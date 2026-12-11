@@ -313,3 +313,19 @@ export function rgb(hex: string): Vec3 {
   const v = parseInt(hex.replace('#', ''), 16);
   return [((v >> 16) & 255) / 255, ((v >> 8) & 255) / 255, (v & 255) / 255];
 }
+
+/** The network the tour shows at step k: the buttons' order from the first one, round and round. */
+export function tourNetwork(ids: string[], first: string, k: number): string {
+  const i = Math.max(0, ids.indexOf(first));
+  return ids[(i + k) % ids.length];
+}
+
+/**
+ * How far the brain has turned during the tour, in degrees: it speeds up gently over
+ * the first `easeIn` ms, then turns steadily, one full turn every `lap` ms, for good.
+ */
+export function tourTurn(elapsed: number, lap: number, easeIn: number): number {
+  const speed = 360 / lap;
+  const t = Math.max(0, elapsed);
+  return t < easeIn ? (speed * t * t) / (2 * easeIn) : speed * (t - easeIn / 2);
+}

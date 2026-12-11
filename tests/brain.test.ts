@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { tourNetwork, tourTurn } from '../src/scripts/brain-model.ts';
 import {
   apply,
   between,
@@ -190,4 +191,25 @@ test('turns take the short way round', () => {
   const b = { ...a, yaw: -170 };
   assert.equal(between(a, b, 1).yaw, 190);
   assert.equal(between(a, b, 0).yaw, 170);
+});
+
+test('the tour goes through the networks in order, round and round', () => {
+  const ids = ['default', 'visual', 'somatomotor', 'limbic'];
+  assert.deepEqual([0, 1, 2, 3, 4, 5].map((k) => tourNetwork(ids, 'default', k)), [
+    'default', 'visual', 'somatomotor', 'limbic', 'default', 'visual',
+  ]);
+  assert.equal(tourNetwork(ids, 'somatomotor', 3), 'visual');
+});
+
+test('during the tour the brain speeds up gently, then turns steadily, a full turn a lap', () => {
+  const lap = 10500;
+  const easeIn = 1500;
+  assert.equal(tourTurn(0, lap, easeIn), 0);
+  assert.ok(tourTurn(500, lap, easeIn) < (360 / lap) * 500, 'slower than steady at first');
+  const atEase = (360 / lap) * (easeIn / 2);
+  assert.ok(Math.abs(tourTurn(easeIn - 1e-6, lap, easeIn) - atEase) < 1e-6, 'no jump where the steady turn begins');
+  for (const t of [easeIn, 4000, 30000, 600000]) {
+    assert.ok(Math.abs(tourTurn(t + lap, lap, easeIn) - tourTurn(t, lap, easeIn) - 360) < 1e-6, 'a full turn every lap');
+  }
+  for (let t = 0; t < 3 * lap; t += 250) assert.ok(tourTurn(t + 250, lap, easeIn) > tourTurn(t, lap, easeIn), 'always forwards');
 });

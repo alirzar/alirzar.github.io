@@ -1,0 +1,57 @@
+---
+// A talk on Publications: a short summary and a few illustrations from the slides,
+// each matched to a published figure (scripts/talks/extract_talk_figures.py). The
+// deck and the speaker notes are not on the site.
+import { Image } from 'astro:assets';
+import { render, type CollectionEntry } from 'astro:content';
+
+interface Props {
+  entry: CollectionEntry<'talks'>;
+}
+
+const { entry } = Astro.props;
+const { Content } = await render(entry);
+const d = entry.data;
+const id = entry.id.replace(/\/index$/, '');
+---
+
+<article class="talk" aria-labelledby={`${id}-talk`}>
+  <p class="pub__meta"><span class="pub__year">{d.date}</span><span>{d.meeting}, {d.place}</span></p>
+  <h3 class="talk__title" id={`${id}-talk`}>{d.title}</h3>
+  <div class="pub__summary talk__summary"><Content /></div>
+
+  <div class="talk__figures">
+    {
+      d.illustrations.map((ill) => (
+        <figure class="talk__figure">
+          <a class="plate talk__plate" href={ill.image.src}>
+            <span class="visually-hidden">Open this image at full size: </span>
+            <Image
+              src={ill.image}
+              alt={ill.alt}
+              widths={[480, 800, 1200, 1600]}
+              sizes="(min-width: 64rem) 36rem, calc(100vw - 2.5rem)"
+              loading="lazy"
+              decoding="async"
+            />
+          </a>
+          <figcaption class="pub__caption">
+            <p>{ill.caption}</p>
+            <p class="pub__credit">
+              {ill.adaptation} From {ill.credit}, <a href={ill.licence.url}>{ill.licence.name}</a>.{' '}
+              <a href={ill.sourceUrl}>See the published figure</a>
+            </p>
+          </figcaption>
+        </figure>
+      ))
+    }
+  </div>
+
+  {
+    d.paperDoi && (
+      <p class="pub__links">
+        <a class="button" href={`https://doi.org/${d.paperDoi}`}>Read the paper</a>
+      </p>
+    )
+  }
+</article>

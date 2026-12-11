@@ -1,0 +1,196 @@
+---
+// The papers on Publications as a slideshow: one paper at a time, a row of buttons
+// naming every paper, previous and next, swiping on touch screens and a fade between
+// papers. It never moves on its own. Without JavaScript the papers simply follow one
+// another. Each paper keeps its address, so /publications/#<paper>-title opens it.
+import type { CollectionEntry } from 'astro:content';
+import PublicationEntry from './PublicationEntry.astro';
+import { paperLabel } from '../scripts/slides';
+
+interface Props {
+  entries: CollectionEntry<'publications'>[];
+}
+
+const { entries } = Astro.props;
+const slug = (e: CollectionEntry<'publications'>) => e.id.replace(/\/index$/, '');
+const total = entries.length;
+---
+
+<div class="slides" data-slides role="group" aria-roledescription="carousel" aria-label="Papers">
+  <div class="slides__nav" data-slides-nav hidden>
+    <div class="slides__tabs" role="tablist" aria-label="Papers" data-slides-tablist>
+      {
+        entries.map((e, i) => (
+          <button
+            type="button"
+            role="tab"
+            class="slides__tab"
+            id={`tab-${slug(e)}`}
+            aria-controls={`slide-${slug(e)}`}
+            aria-selected={i === 0 ? 'true' : 'false'}
+            tabindex={i === 0 ? 0 : -1}
+            data-slides-tab
+          >
+            <span class="slides__tab-name">{paperLabel(e.data.authors[0], e.data.year, e.data.label)}</span>
+            <span class="slides__tab-journal">{e.data.preprint ? `${e.data.journal} preprint` : (e.data.journalShort ?? e.data.journal)}</span>
+          </button>
+        ))
+      }
+    </div>
+    <div class="slides__step">
+      <button type="button" class="slides__arrow" data-slides-prev aria-label="Previous paper">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M15 5l-7 7 7 7"></path></svg>
+      </button>
+      <p class="slides__count" aria-hidden="true"><span data-slides-index>1</span> of {total}</p>
+      <button type="button" class="slides__arrow" data-slides-next aria-label="Next paper">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 5l7 7-7 7"></path></svg>
+      </button>
+    </div>
+  </div>
+
+  <div class="slides__track" data-slides-track>
+    {
+      entries.map((e, i) => (
+        <div
+          class="slides__slide"
+          id={`slide-${slug(e)}`}
+          role="group"
+          aria-roledescription="slide"
+          aria-label={`${i + 1} of ${total}`}
+          data-slide
+          data-ids={`slide-${slug(e)} ${slug(e)}-title`}
+        >
+          <PublicationEntry entry={e} eager={i === 0} />
+        </div>
+      ))
+    }
+  </div>
+</div>
+
+<script>
+  import { slideForHash, swipeStep, wrapIndex } from '../scripts/slides';
+  import { attachLoupe } from '../scripts/loupe';
+
+  const root = document.querySelector<HTMLElement>('[data-slides]');
+  // A magnifying lens over each figure, for a mouse or pen (src/scripts/loupe.ts).
+  if (root && matchMedia('(hover: hover) and (pointer: fine)').matches) {
+    root.querySelectorAll<HTMLImageElement>('.pub__figure img').forEach(attachLoupe);
+  }
+  if (root) {
+    const nav = root.querySelector<HTMLElement>('[data-slides-nav]')!;
+    const track = root.querySelector<HTMLElement>('[data-slides-track]')!;
+    const tablist = root.querySelector<HTMLElement>('[data-slides-tablist]')!;
+    const tabs = [...root.querySelectorAll<HTMLButtonElement>('[data-slides-tab]')];
+    const slides = [...root.querySelectorAll<HTMLElement>('[data-slide]')];
+    const count = root.querySelector<HTMLElement>('[data-slides-index]')!;
+    const ids = slides.map((s) => (s.dataset.ids ?? '').split(' '));
+    const titleId = (i: number) => ids[i][1];
+    let current = 0;
+
+    // The track takes the height of the paper on show, so the page below follows it.
+    const fit = () => {
+      track.style.height = `${slides[current].offsetHeight}px`;
+    };
+
+    // Scroll the row of paper buttons sideways (never the page) to show this one.
+    const reveal = (tab: HTMLElement) => {
+      const left = tab.offsetLeft;
+      const right = left + tab.offsetWidth;
+      if (left < tablist.scrollLeft) tablist.scrollLeft = left;
+      else if (right > tablist.scrollLeft + tablist.clientWidth) tablist.scrollLeft = right - tablist.clientWidth;
+    };
+
+    // Fetch the figures of the papers either side, so the next one is ready.
+    const prefetch = (k: number) => {
+      slides[wrapIndex(k, slides.length)].querySelectorAll('img').forEach((img) => {
+        if (!img.complete) new Image().src = img.currentSrc || img.src;
+      });
+    };
+
+    let leaving: { slide: HTMLElement; timer: number } | null = null;
+    const show = (i: number, how: { focus?: boolean; remember?: boolean } = {}) => {
+      const next = wrapIndex(i, slides.length);
+      // The outgoing paper stays rendered while it fades out.
+      if (leaving) {
+        clearTimeout(leaving.timer);
+        leaving.slide.classList.remove('is-leaving');
+        leaving = null;
+      }
+      if (next !== current) {
+        const slide = slides[current];
+        slide.classList.add('is-leaving');
+        leaving = { slide, timer: window.setTimeout(() => slide.classList.remove('is-leaving'), 400) };
+      }
+      current = next;
+      slides.forEach((slide, k) => {
+        const on = k === current;
+        slide.classList.toggle('is-current', on);
+        slide.toggleAttribute('inert', !on);
+        slide.setAttribute('aria-hidden', on ? 'false' : 'true');
+        tabs[k].setAttribute('aria-selected', on ? 'true' : 'false');
+        tabs[k].tabIndex = on ? 0 : -1;
+      });
+      count.textContent = String(current + 1);
+      reveal(tabs[current]);
+      if (how.focus) tabs[current].focus({ preventScroll: true });
+      if (how.remember) history.replaceState(null, '', `#${titleId(current)}`);
+      fit();
+      prefetch(current + 1);
+      prefetch(current - 1);
+    };
+
+    // Enhance: slides stack in one place and fade; the buttons appear.
+    slides.forEach((slide, k) => {
+      slide.setAttribute('role', 'tabpanel');
+      slide.setAttribute('aria-labelledby', tabs[k].id);
+      slide.removeAttribute('aria-label');
+    });
+    root.classList.add('is-enhanced');
+    nav.hidden = false;
+
+    const fromHash = slideForHash(location.hash, ids);
+    show(fromHash >= 0 ? fromHash : 0);
+    // Arriving at a paper's address shows that paper. The browser then scrolls to its
+    // title; a scroll margin as tall as everything above the title keeps the row of
+    // buttons in view.
+    const margin = () => {
+      const title = slides[current].querySelector('.pub__title');
+      if (title) root.style.setProperty('--slides-above-title', `${title.getBoundingClientRect().top - root.getBoundingClientRect().top}px`);
+    };
+    margin();
+    new ResizeObserver(margin).observe(nav);
+    if (fromHash >= 0) document.getElementById(location.hash.slice(1))?.scrollIntoView();
+
+    tabs.forEach((tab, k) => tab.addEventListener('click', () => show(k, { remember: true })));
+    root.querySelector('[data-slides-prev]')!.addEventListener('click', () => show(current - 1, { remember: true }));
+    root.querySelector('[data-slides-next]')!.addEventListener('click', () => show(current + 1, { remember: true }));
+
+    // Arrow keys move along the paper buttons, as in any set of tabs.
+    tablist.addEventListener('keydown', (e) => {
+      const moves: Record<string, number> = { ArrowRight: current + 1, ArrowLeft: current - 1, Home: 0, End: slides.length - 1 };
+      if (!(e.key in moves)) return;
+      e.preventDefault();
+      show(moves[e.key], { focus: true, remember: true });
+    });
+
+    // A sideways swipe over the paper moves to the next or previous one.
+    let start: { x: number; y: number; id: number } | null = null;
+    track.addEventListener('pointerdown', (e) => {
+      if (e.pointerType !== 'mouse') start = { x: e.clientX, y: e.clientY, id: e.pointerId };
+    });
+    track.addEventListener('pointerup', (e) => {
+      if (!start || e.pointerId !== start.id) return;
+      const move = swipeStep(e.clientX - start.x, e.clientY - start.y);
+      start = null;
+      if (move) show(current + move, { remember: true });
+    });
+    track.addEventListener('pointercancel', () => (start = null));
+
+    window.addEventListener('hashchange', () => {
+      const k = slideForHash(location.hash, ids);
+      if (k >= 0 && k !== current) show(k);
+    });
+    // Images loading or a new screen width change the paper's height.
+    slides.forEach((slide) => new ResizeObserver(() => slide === slides[current] && fit()).observe(slide));
+  }
+</script>

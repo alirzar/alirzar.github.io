@@ -217,6 +217,49 @@ a:hover {
   vector-effect: non-scaling-stroke;
 }
 
+/* The first page of a visit draws the logo (the script in SiteHeader.astro): the
+   outline, then the folds one after another, then the red wash. While drawing, the
+   lines use the drawing's own units (4.35 is 1.6px at the logo's 2.3rem width), so
+   each path's length can be set to 1 and dashed away. */
+.wordmark__mark.is-drawing .wordmark__lines path {
+  vector-effect: none;
+  stroke-width: 4.35;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: logo-draw 0.8s ease forwards;
+}
+
+.wordmark__mark.is-drawing .wordmark__lines path:nth-child(n + 2) {
+  animation-duration: 0.45s;
+}
+
+.wordmark__mark.is-drawing .wordmark__lines path:nth-child(2) { animation-delay: 0.45s; }
+.wordmark__mark.is-drawing .wordmark__lines path:nth-child(3) { animation-delay: 0.52s; }
+.wordmark__mark.is-drawing .wordmark__lines path:nth-child(4) { animation-delay: 0.59s; }
+.wordmark__mark.is-drawing .wordmark__lines path:nth-child(5) { animation-delay: 0.66s; }
+.wordmark__mark.is-drawing .wordmark__lines path:nth-child(6) { animation-delay: 0.73s; }
+.wordmark__mark.is-drawing .wordmark__lines path:nth-child(7) { animation-delay: 0.8s; }
+.wordmark__mark.is-drawing .wordmark__lines path:nth-child(8) { animation-delay: 0.87s; }
+.wordmark__mark.is-drawing .wordmark__lines path:nth-child(9) { animation-delay: 0.94s; }
+.wordmark__mark.is-drawing .wordmark__lines path:nth-child(10) { animation-delay: 1.01s; }
+
+.wordmark__mark.is-drawing .wordmark__fill {
+  fill-opacity: 0;
+  animation: logo-wash 0.6s ease 1.3s forwards;
+}
+
+@keyframes logo-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes logo-wash {
+  to {
+    fill-opacity: 0.18;
+  }
+}
+
 .tabs ul {
   display: flex;
   gap: 0.25rem;
@@ -245,10 +288,31 @@ a:hover {
   border-bottom-color: var(--rule-strong);
 }
 
-.tabs a[aria-current='page'] {
+/* The red underline under the current page's tab is its own element, so that moving
+   to another page can glide it to the new tab (the view transition below). */
+.tabs a[aria-current='page'],
+.tabs a[aria-current='page']:hover {
+  position: relative;
   color: var(--ink);
   font-weight: 650;
-  border-bottom-color: var(--accent);
+  border-bottom-color: transparent;
+}
+
+.tabs__bar {
+  position: absolute;
+  right: 0;
+  bottom: -3px;
+  left: 0;
+  height: 3px;
+  background: var(--accent);
+  view-transition-name: tab-bar;
+}
+
+/* Moving between pages, the red underline glides to the new tab (the opt-in is in
+   BaseLayout.astro's head). */
+::view-transition-group(tab-bar) {
+  animation-duration: 0.4s;
+  animation-timing-function: cubic-bezier(0.3, 0, 0.2, 1);
 }
 
 .tabs a:focus-visible {
@@ -440,6 +504,16 @@ button.button--quiet {
   margin: 0;
 }
 
+/* Publications: a smaller intro, so the sections start higher. */
+.page-head.page-head--compact {
+  margin-bottom: clamp(1.75rem, 4vw, 2.25rem);
+}
+
+.page-head--compact .page-head__lede {
+  font-size: var(--step-0);
+  line-height: 1.55;
+}
+
 .more-link {
   max-width: var(--measure);
   margin: clamp(2.5rem, 6vw, 4rem) 0 0;
@@ -525,11 +599,46 @@ button.button--quiet {
 }
 
 .signpost {
+  position: relative;
   display: grid;
   gap: 0.35rem;
   padding: 1.25rem 0 1.4rem;
   border-top: 1px solid var(--ink);
   text-decoration: none;
+  transition: transform 220ms ease;
+}
+
+/* Like the paper buttons: under the mouse (or keyboard focus) a signpost rises a
+   little and a red line draws along its rule. */
+.signpost::before {
+  content: '';
+  position: absolute;
+  top: -2px;
+  right: 0;
+  left: 0;
+  height: 3px;
+  background: var(--accent);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 320ms ease;
+}
+
+@media (hover: hover) {
+  .signpost:hover {
+    transform: translateY(-3px);
+  }
+
+  .signpost:hover::before {
+    transform: scaleX(1);
+  }
+}
+
+.signpost:focus-visible {
+  transform: translateY(-3px);
+}
+
+.signpost:focus-visible::before {
+  transform: scaleX(1);
 }
 
 .signpost__kicker {
@@ -604,6 +713,19 @@ button.button--quiet {
   border-radius: 6px;
 }
 
+/* The brain and its Stop button. Beyond phone width the brain takes 85% of its
+   column, centred over its caption. */
+.brain__frame {
+  position: relative;
+}
+
+@media (min-width: 30rem) {
+  .brain__frame {
+    width: 85%;
+    margin-inline: auto;
+  }
+}
+
 .brain__stage:focus-visible {
   outline: 3px solid var(--accent);
   outline-offset: 3px;
@@ -663,6 +785,34 @@ button.button--quiet {
   font-size: var(--step--1);
   color: var(--muted);
   text-align: center;
+}
+
+/* Shown while the brain tours its networks (BrainViewer.astro): a plain way to stop
+   motion that started by itself, besides touching the brain. It sits over the brain's
+   bottom-right corner, so it appears and goes without moving the page. */
+.brain__stop {
+  position: absolute;
+  right: 0.25rem;
+  bottom: 0.25rem;
+  z-index: 1;
+  min-height: 2.75rem;
+  padding: 0 1.1rem;
+  border: 1px solid var(--rule-strong);
+  border-radius: 999px;
+  background: var(--plate);
+  font: inherit;
+  font-size: var(--step--1);
+  font-weight: 500;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.brain__stop:hover {
+  border-color: var(--ink);
+}
+
+.brain__stop[hidden] {
+  display: none;
 }
 
 .brain__panel,
@@ -940,6 +1090,424 @@ button.button--quiet {
   margin: 0;
 }
 
+.pub__status {
+  color: var(--accent);
+}
+
+/* ---------- Publications: sections, papers slideshow, posters, talk ---------- */
+
+.pubs-section + .pubs-section {
+  margin-top: clamp(3rem, 7vw, 4.5rem);
+}
+
+.pubs-section__title {
+  margin-bottom: 0.75rem;
+}
+
+.pubs-section__count {
+  display: inline-block;
+  margin-left: 0.7rem;
+  padding: 0.15em 0.6em;
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+  font-family: var(--sans);
+  font-size: var(--step--1);
+  font-weight: 650;
+  line-height: 1.3;
+  letter-spacing: 0;
+  color: var(--muted);
+  vertical-align: 0.25em;
+}
+
+/* Sections that open and close from their headings (the script at the end of
+   publications.astro). Without JavaScript each stays open under a plain heading. */
+.pubs-section.is-foldable {
+  border-top: 1px solid var(--rule);
+}
+
+.pubs-section.is-foldable + .pubs-section.is-foldable {
+  margin-top: 0;
+}
+
+.pubs-section.is-foldable:last-of-type {
+  border-bottom: 1px solid var(--rule);
+}
+
+.is-foldable > .pubs-section__title {
+  margin: 0;
+}
+
+.pubs-section__toggle {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  padding: clamp(0.9rem, 2.5vw, 1.3rem) 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.pubs-section__toggle:hover {
+  color: var(--accent);
+}
+
+.pubs-section__chevron {
+  flex: none;
+  width: 1.5rem;
+  height: 1.5rem;
+  margin-left: auto;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: transform 250ms ease;
+}
+
+.pubs-section__toggle[aria-expanded='true'] .pubs-section__chevron {
+  transform: rotate(180deg);
+}
+
+.is-foldable > .pubs-section__panel {
+  padding-bottom: clamp(2rem, 5vw, 3rem);
+}
+
+/* Right under a section's heading, the first poster or talk needs no rule above it. */
+.is-foldable > .pubs-section__panel > :is(.poster, .talk):first-child {
+  padding-top: 0.25rem;
+  border-top: 0;
+}
+
+.slides__nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1.5rem;
+  margin-bottom: 0.25rem;
+}
+
+.slides__nav[hidden] {
+  display: none;
+}
+
+/* The row of paper buttons scrolls sideways when it doesn't fit. */
+.slides__tabs {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  gap: 0.45rem;
+  min-width: 0;
+  margin: -0.25rem;
+  padding: 0.25rem;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.slides__tab {
+  flex: none;
+  display: grid;
+  gap: 0.05rem;
+  min-height: 2.75rem;
+  padding: 0.4rem 0.85rem;
+  border: 1px solid var(--rule-strong);
+  border-radius: 0.6rem;
+  background: var(--plate);
+  font: inherit;
+  text-align: left;
+  color: var(--ink);
+  cursor: pointer;
+  position: relative;
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease,
+    color 120ms ease,
+    transform 220ms ease;
+}
+
+.slides__tab:hover {
+  border-color: var(--ink);
+}
+
+/* Under the mouse (or keyboard focus) a paper's button rises a little and draws a red
+   line along its foot, so it's clear which paper a click opens. The row's 0.25rem of
+   padding leaves room for the rise. */
+.slides__tab::after {
+  content: '';
+  position: absolute;
+  right: 0.85rem;
+  bottom: 0.2rem;
+  left: 0.85rem;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--accent);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 280ms ease;
+}
+
+@media (hover: hover) {
+  .slides__tab:not([aria-selected='true']):hover {
+    transform: translateY(-3px);
+  }
+
+  .slides__tab:not([aria-selected='true']):hover::after {
+    transform: scaleX(1);
+  }
+}
+
+.slides__tab:not([aria-selected='true']):focus-visible {
+  transform: translateY(-3px);
+}
+
+.slides__tab:not([aria-selected='true']):focus-visible::after {
+  transform: scaleX(1);
+}
+
+.slides__tab-name {
+  font-size: 0.875rem;
+  font-weight: 650;
+}
+
+.slides__tab-journal {
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
+.slides__tab[aria-selected='true'] {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.slides__tab[aria-selected='true'] .slides__tab-journal {
+  color: rgb(251 248 243 / 0.78);
+}
+
+.slides__step {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.slides__arrow {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 1px solid var(--ink);
+  border-radius: 50%;
+  background: var(--plate);
+  color: var(--ink);
+  cursor: pointer;
+  transition:
+    background-color 120ms ease,
+    color 120ms ease;
+}
+
+.slides__arrow:hover {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.slides__arrow svg {
+  width: 1.2rem;
+  height: 1.2rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.slides__count {
+  min-width: 5ch;
+  margin: 0;
+  font-size: var(--step--1);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  color: var(--muted);
+}
+
+/* With JavaScript the papers stack in one place and fade into each other; the track
+   takes the height of the one on show (set by PaperSlides.astro). */
+.slides.is-enhanced .slides__track {
+  display: grid;
+  /* Clip only below, where a taller paper not on show would hang out, so a phone's
+     full-width figure frame still reaches the screen edges. Older browsers clip both. */
+  overflow: hidden;
+  overflow: visible clip;
+  touch-action: pan-y;
+  transition: height 300ms ease;
+}
+
+.slides.is-enhanced .slides__slide {
+  grid-area: 1 / 1;
+  align-self: start;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 350ms ease,
+    visibility 0s linear 350ms;
+}
+
+.slides.is-enhanced .slides__slide.is-current {
+  opacity: 1;
+  visibility: visible;
+  transition:
+    opacity 350ms ease,
+    visibility 0s;
+}
+
+/* Papers not on show (or fading out) aren't rendered, so their figures load only when
+   wanted rather than all at once. */
+.slides.is-enhanced .slides__slide:not(.is-current, .is-leaving) {
+  content-visibility: hidden;
+}
+
+.slides.is-enhanced .pub__title {
+  scroll-margin-top: var(--slides-above-title, 0px);
+}
+
+/* Tall whole figures fit the screen; the full image is a link away. */
+.slides .pub__figure img {
+  width: auto;
+  max-height: min(80svh, 52rem);
+}
+
+/* The magnifying lens over a figure (src/scripts/loupe.ts), for a mouse or pen: a
+   circle that follows the pointer and shows that spot 2.5 times larger. */
+.slides .pub__figure .plate {
+  position: relative;
+}
+
+.loupe {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 2;
+  width: 10rem;
+  height: 10rem;
+  border: 1px solid var(--ink);
+  border-radius: 50%;
+  background-color: var(--plate);
+  background-repeat: no-repeat;
+  box-shadow: 0 2px 10px rgb(35 33 31 / 0.25);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 150ms ease;
+}
+
+.loupe.is-on {
+  opacity: 1;
+}
+
+.plate.is-magnifying img {
+  cursor: none;
+}
+
+/* A figure with a stacked phone version (narrowImage) was made tall on purpose, so
+   phones show it at full width. */
+@media (max-width: 40rem) {
+  .slides .pub__figure--stacked img {
+    max-height: none;
+  }
+}
+
+/* Above phone width, every figure is shown at 1.125 times the width it's printed at
+   in its paper (figure.printWidth, in cm, set on the entry by PublicationEntry), so a
+   full-width 17.8 cm figure fills the 50rem column and a single panel stays as small
+   as it is in print. A tall figure is narrowed so it fits the screen's height. */
+@media (min-width: 40.0625rem) {
+  .slides .pub {
+    --fig-w: min(var(--print-w, 17.8) * 1.125cm, min(80svh, 52rem) * var(--fig-aspect, 1));
+  }
+
+  .slides .pub__figure .plate {
+    width: fit-content;
+    max-width: 100%;
+  }
+
+  .slides .pub__figure img {
+    width: var(--fig-w);
+    max-width: 100%;
+    max-height: none;
+  }
+}
+
+.poster,
+.talk {
+  padding-block: clamp(1.5rem, 4vw, 2.5rem);
+  border-top: 1px solid var(--rule);
+}
+
+.poster {
+  display: grid;
+  gap: 1.25rem 2.5rem;
+}
+
+.poster__image,
+.talk__plate {
+  display: block;
+  padding: 0.4rem;
+}
+
+.poster__image img,
+.talk__plate img {
+  width: 100%;
+  height: auto;
+}
+
+.poster__title,
+.talk__title {
+  max-width: var(--measure);
+  margin: 0.5rem 0 0.9rem;
+  font-size: var(--step-2);
+}
+
+.poster__text > *,
+.talk__summary {
+  max-width: var(--measure);
+}
+
+.poster .pub__meta,
+.talk .pub__meta {
+  flex-direction: row;
+  gap: 0.75rem;
+  padding-top: 0;
+}
+
+.talk__figures {
+  display: grid;
+  gap: 1.5rem 2rem;
+  margin: clamp(1.5rem, 4vw, 2rem) 0;
+}
+
+.talk__figure {
+  margin: 0;
+}
+
+.poster .pub__links {
+  margin-top: 1.25rem;
+}
+
+@media (min-width: 56rem) {
+  .poster {
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+    align-items: start;
+  }
+
+  .talk__figures {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: start;
+  }
+}
+
 @media (min-width: 64rem) {
   .pub {
     grid-template-columns: 9rem minmax(0, 1fr);
@@ -1196,16 +1764,8 @@ pre {
 
 /* ---------- Reaching task (Publications) ---------- */
 
-.task {
-  padding-bottom: clamp(2.5rem, 6vw, 3.5rem);
-}
-
 .task__intro {
   max-width: var(--measure);
-}
-
-.task__intro h2 {
-  margin-bottom: 0.7rem;
 }
 
 .task__how {
@@ -1524,9 +2084,9 @@ pre {
     margin-top: 4rem;
   }
 
-  /* Brain: text and controls on the left, the brain on the right, as large as the
-     column allows but never taller than the screen. The stage stays square (its
-     aspect comes from brain-view.json, and the still image must match it). */
+  /* Brain: text and controls on the left, the brain on the right, at 85% of the
+     column and never taller than the screen. The stage stays square (its aspect
+     comes from brain-view.json, and the still image must match it). */
   .brain {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
@@ -1561,8 +2121,8 @@ pre {
     margin-top: 1rem;
   }
 
-  .brain__stage {
-    width: clamp(24rem, 100svh - 9rem, 100%);
+  .brain__frame {
+    width: clamp(22rem, (100svh - 9rem) * 0.85, 85%);
     margin-inline: auto;
   }
 
@@ -1617,6 +2177,27 @@ pre {
     grid-column: 2;
     grid-row: 1 / span 4;
     margin: 0;
+  }
+
+  /* In the slideshow the figure gets the room its size needs (at least 22rem, for the
+     caption), the text keeps its measure, and a small figure sits centred in the
+     space left beside the text. */
+  .slides .pub {
+    --fig-col: max(22rem, min(50rem, var(--fig-w) + 2.5rem + 2px));
+  }
+
+  .slides .pub__body {
+    grid-template-columns: minmax(0, var(--measure)) minmax(var(--fig-col), 1fr);
+  }
+
+  .slides .pub__body > .pub__figure {
+    justify-self: center;
+    width: var(--fig-col);
+    max-width: 100%;
+  }
+
+  .slides .pub__figure .plate {
+    margin-inline: auto;
   }
 }
 

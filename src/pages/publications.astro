@@ -1,32 +1,119 @@
 ---
 import { getCollection } from 'astro:content';
 import BaseLayout from '../layouts/BaseLayout.astro';
-import PublicationEntry from '../components/PublicationEntry.astro';
+import PaperSlides from '../components/PaperSlides.astro';
+import PosterCard from '../components/PosterCard.astro';
+import TalkCard from '../components/TalkCard.astro';
 import ReachingTask from '../components/ReachingTask.astro';
 import { SCHOLAR_URL } from '../data/site';
 
-const entries = (await getCollection('publications')).sort((a, b) => a.data.order - b.data.order);
+const byOrder = <T extends { data: { order: number } }>(a: T, b: T) => a.data.order - b.data.order;
+const papers = (await getCollection('publications')).sort(byOrder);
+const posters = (await getCollection('posters')).sort(byOrder);
+const talks = (await getCollection('talks')).sort(byOrder);
 ---
 
 <BaseLayout
   title="Publications"
-  description="Two studies by Ali Rezaei on how the brain reuses what it learned, each with a figure and a plain-language summary."
+  description="Papers, posters and a talk by Ali Rezaei, each with its main finding in plain language, and the reaching task from his studies to try."
 >
   <div class="wrap">
-    <header class="page-head">
+    <header class="page-head page-head--compact">
       <h1>Publications</h1>
       <p class="page-head__lede">
-        Two studies of what the brain brings back when a learned movement is used again. Try a short version of the
-        task they used, then see each study’s figure and a short summary.
+        Papers, posters and a talk, each with its main finding in plain language. Most are about how the brain learns
+        and remembers movements. At the end, try a short version of the reaching task from my 2025 and 2026 studies.
       </p>
     </header>
 
-    <ReachingTask />
+    <!--
+      Each section opens and closes from its heading (the script below); Papers starts open.
+      Without JavaScript every section stays open under a plain heading.
+    -->
+    <section class="pubs-section" aria-labelledby="papers-title" data-fold="open">
+      <h2 class="pubs-section__title" id="papers-title">
+        Papers<span class="pubs-section__count" aria-hidden="true">{papers.length}</span>
+      </h2>
+      <div class="pubs-section__panel" id="papers-panel">
+        <PaperSlides entries={papers} />
+        <p class="more-link">
+          <a href={SCHOLAR_URL}>Full publication list on Google Scholar</a>
+        </p>
+      </div>
+    </section>
 
-    {entries.map((entry, i) => <PublicationEntry entry={entry} eager={i === 0} />)}
+    <section class="pubs-section" aria-labelledby="posters-title" data-fold="closed">
+      <h2 class="pubs-section__title" id="posters-title">
+        Posters<span class="pubs-section__count" aria-hidden="true">{posters.length}</span>
+      </h2>
+      <div class="pubs-section__panel" id="posters-panel">
+        {posters.map((entry) => <PosterCard entry={entry} />)}
+      </div>
+    </section>
 
-    <p class="more-link">
-      <a href={SCHOLAR_URL}>Full publication list on Google Scholar</a>
-    </p>
+    <section class="pubs-section" aria-labelledby="talks-title" data-fold="closed">
+      <h2 class="pubs-section__title" id="talks-title">
+        {talks.length === 1 ? 'Talk' : 'Talks'}<span class="pubs-section__count" aria-hidden="true">{talks.length}</span>
+      </h2>
+      <div class="pubs-section__panel" id="talks-panel">
+        {talks.map((entry) => <TalkCard entry={entry} />)}
+      </div>
+    </section>
+
+    <section class="pubs-section" id="try-the-task" aria-labelledby="task-title" data-fold="closed">
+      <h2 class="pubs-section__title" id="task-title">Try the task</h2>
+      <div class="pubs-section__panel" id="task-panel">
+        <ReachingTask />
+      </div>
+    </section>
+
+    <!-- Runs as soon as the sections are parsed, so closed ones never flash open. -->
+    <script is:inline>
+      (() => {
+        const sections = [...document.querySelectorAll('[data-fold]')].map((el) => {
+          const heading = el.querySelector('.pubs-section__title');
+          const panel = el.querySelector('.pubs-section__panel');
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.className = 'pubs-section__toggle';
+          button.setAttribute('aria-controls', panel.id);
+          button.append(...heading.childNodes);
+          button.insertAdjacentHTML(
+            'beforeend',
+            '<svg class="pubs-section__chevron" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6" /></svg>',
+          );
+          heading.append(button);
+          el.classList.add('is-foldable');
+          return { el, button, panel };
+        });
+        const set = (section, open) => {
+          section.button.setAttribute('aria-expanded', String(open));
+          section.panel.hidden = !open;
+        };
+        for (const section of sections) {
+          set(section, section.el.dataset.fold === 'open');
+          section.button.addEventListener('click', () => set(section, section.panel.hidden));
+        }
+
+        // An address that points into a closed section (/publications/#try-the-task) opens it.
+        const reveal = () => {
+          let target = null;
+          try {
+            target = location.hash.length > 1 && document.getElementById(decodeURIComponent(location.hash.slice(1)));
+          } catch {
+            return null;
+          }
+          const section = target && sections.find((s) => s.el.contains(target));
+          if (!section || !section.panel.hidden) return null;
+          set(section, true);
+          return target;
+        };
+        reveal();
+        window.addEventListener('hashchange', () => {
+          const target = reveal();
+          if (target) requestAnimationFrame(() => target.scrollIntoView());
+        });
+      })();
+    </script>
   </div>
 </BaseLayout>
